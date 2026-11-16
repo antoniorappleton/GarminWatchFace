@@ -50,4 +50,7 @@
     <string id="ZuluField2Title">Zulu: campo direito</string>
     <string id="SurfLine1Title">Surf: linha superior</string>
     <string id="SurfLine2Title">Surf: linha inferior</string>
+    <string id="StormglassKeyTitle">Surf: chave da Stormglass</string>
+    <string id="SpotLatTitle">Surf: latitude da praia (ex. 38.68)</string>
+    <string id="SpotLonTitle">Surf: longitude da praia (ex. -9.34)</string>
 </strings>

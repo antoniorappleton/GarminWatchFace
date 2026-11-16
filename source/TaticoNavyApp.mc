@@ -3,6 +3,9 @@ import Toybox.Lang;
 import Toybox.WatchUi;
 
 // Ponto de entrada do mostrador: o sistema chama getInitialView ao arrancar.
+// Também é carregada pelo serviço em segundo plano do Surf (SurfService.mc),
+// por isso tem a anotação (:background); a vista e o menu não vão para lá.
+(:background)
 class TaticoNavyApp extends Application.AppBase {
 
     private var _view = null;
@@ -13,7 +16,22 @@ class TaticoNavyApp extends Application.AppBase {
 
     function getInitialView() {
         _view = new TaticoNavyView();
+        surfSchedule();
         return [_view];
+    }
+
+    // Serviço em segundo plano do Surf (marés e mar da Stormglass).
+    function getServiceDelegate() {
+        return [new SurfService()];
+    }
+
+    // Resultado do serviço: grava em Storage e redesenha.
+    function onBackgroundData(data) as Void {
+        surfStore(data);
+        if (_view != null) {
+            _view.reloadSurf();
+        }
+        WatchUi.requestUpdate();
     }
 
     // Menu de definições no próprio relógio (personalizar mostrador).
@@ -39,6 +57,9 @@ class TaticoNavyApp extends Application.AppBase {
 
     // Chamado quando as definições mudam (no relógio ou na app do telemóvel).
     function onSettingsChanged() as Void {
+        // Chave ou praia podem ter mudado: volta a tentar e reajusta o agendamento.
+        Application.Storage.deleteValue("sgErr");
+        surfSchedule();
         if (_view != null) {
             _view.loadSettings();
         }

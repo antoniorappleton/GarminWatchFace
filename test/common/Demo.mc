@@ -1,4 +1,7 @@
 import Toybox.Lang;
+import Toybox.System;
+import Toybox.Time;
+import Toybox.Time.Gregorian;
 
 // Dados fixos para validar os mostradores contra a folha de produção.
 (:mock)
@@ -7,6 +10,23 @@ function demoValue(id, style, dark) {
         return DEMO_STYLE;
     } else if (id == -2) {
         return DEMO_DARK;
+    }
+    if (id >= 20 && id <= 22) {
+        // Surf: segunda, 16 de novembro de 2026, 16:33 locais (seja qual for o fuso do simulador).
+        var now = Gregorian.moment({:year => 2026, :month => 11, :day => 16, :hour => 16,
+            :minute => 33, :second => 0}).value() - System.getClockTime().timeZoneOffset;
+        if (id == 20) {
+            return now;
+        }
+        if (id == 21) {
+            // Preia-mar 14:30 3.3 m, baixa-mar 20:45 0.8 m, preia-mar 02:57 3.1 m.
+            return [[now - 7380, 3.3, 1], [now + 15120, 0.8, 0], [now + 37440, 3.1, 1]];
+        }
+        return {"t" => now - 1800, "h" => 1.8, "p" => 12, "d" => 315, "w" => 17.2};
+    } else if (id == 23) {
+        return 315;  // vento de noroeste
+    } else if (id > 18) {
+        return null;
     }
     var navyMorning = style == 0 && !dark;
     var navyEvening = style == 0 && dark;

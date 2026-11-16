@@ -16,11 +16,13 @@ import Toybox.Weather;
 // Três estilos, escolhidos nas definições:
 //   0 Navy  analógico, claro ou escuro
 //   1 Zulu  digital, claro ou escuro
-//   2 Surf  analógico, claro ou escuro, com onda e duas linhas de dados
+//   2 Surf  digital, claro ou escuro: ondulação, gráfico da maré, água,
+//           pôr do sol e vento na subjanela
 //
-// As posições são as da folha de design (tatico-navy-folha.png), píxel a píxel.
+// As posições do Navy e do Zulu são as da folha de design (tatico-navy-folha.png),
+// píxel a píxel; as do Surf, as da tabela do estilo Surf (ecrã de 176 px).
 // Todo o texto, ícones e marcas vêm de fontes de píxeis geradas por
-// tools/gen_assets.py; só os ponteiros são polígonos.
+// tools/gen_assets.py; os ponteiros, as setas e as curvas são desenhados.
 //
 // Campos (ids usados em value() e nas definições):
 //   0 altitude  1 pressão  2 temperatura  3 chuva  4 vento
@@ -53,8 +55,9 @@ class TaticoNavyView extends WatchUi.WatchFace {
     private var _icons = null;
     private var _ring = null;   // só nos estilos analógicos
     private var _f17c = null;   // só nos analógicos: dia do DTG em xadrez
-    private var _f28 = null;    // HHMMZ: 28 px no Zulu, 19 px no Navy
+    private var _f28 = null;    // HHMMZ: 28 px no Zulu, 19 px no Navy; ondulação no Surf
     private var _f46 = null;
+    private var _f22 = null;    // só no Surf: hora e xadrez da maré
 
     private var _sx = 113;      // canto da caixa da subjanela (62 x 62 px)
     private var _sy = 7;
@@ -63,15 +66,15 @@ class TaticoNavyView extends WatchUi.WatchFace {
     private var _info = null;
     private var _loc = null;    // última posição conhecida [latitude, longitude]
 
-    // Formas dos ponteiros do Surf: pares [distância ao centro, desvio lateral].
-    private var _hourBlade = [[4.25, 4.6], [30.5, 4.6], [42, 0], [30.5, -4.6], [4.25, -4.6]];
-    private var _hourLume = [[11, 2.4], [30.75, 2.4], [36, 0], [30.75, -2.4], [11, -2.4]];
-    private var _minBlade = [[6.5, 3.8], [65, 3.8], [75, 0], [65, -3.8], [6.5, -3.8]];
-    private var _minLume = [[12.5, 1.6], [64, 1.6], [69, 0], [64, -1.6], [12.5, -1.6]];
-    private var _pommel = [[-10.75, 0], [-8, 3], [-5.25, 0], [-8, -3]];
+    // Surf: definições e últimos dados da Stormglass (ver SurfService.mc).
+    private var _hasKey = false;
+    private var _spot = null;   // praia fixa [latitude, longitude], ou null
+    private var _sgTides = null;
+    private var _sgSea = null;
+    private var _sgErr = null;
 
     // Ponteiros periféricos do Navy: deslizam ao longo do anel das marcas, sem
-    // tocar no centro. Mesmo formato [distância, desvio].
+    // tocar no centro. Pares [distância ao centro, desvio lateral].
     private var _hourTri = [[59, 7], [72, 0], [59, -7]];
     private var _minTri = [[73, 11], [87, 0], [73, -11]];
 
@@ -136,11 +139,15 @@ class TaticoNavyView extends WatchUi.WatchFace {
         _bubbleB = bubbleFields[bubbleB];
         _fieldA = setting(_style == 2 ? "SurfLine1" : "ZuluField1", 9);
         _fieldB = setting(_style == 2 ? "SurfLine2" : "ZuluField2", 9);
+        _hasKey = surfKey() != null;
+        _spot = surfSpot();
+        reloadSurf();
 
         _ring = null;
         _f17c = null;
         _f28 = null;
         _f46 = null;
+        _f22 = null;
         if (_f9 == null) {
             return;  // ainda sem onLayout
         }
@@ -149,13 +156,14 @@ class TaticoNavyView extends WatchUi.WatchFace {
             _f46 = WatchUi.loadResource(Rez.Fonts.F46);
             return;
         }
-        _ring = WatchUi.loadResource(Rez.Fonts.Ring);
-        if (_style == 0) {
-            _f28 = WatchUi.loadResource(Rez.Fonts.F19);    // DTG do Navy, entre o 9 e o 3
-            _f17c = WatchUi.loadResource(Rez.Fonts.F19c);  // dia do DTG em xadrez, em 19 px
-        } else {
-            _f17c = WatchUi.loadResource(Rez.Fonts.F17c);  // Surf mantém o dia em xadrez
+        if (_style == 2) {
+            _f28 = WatchUi.loadResource(Rez.Fonts.F28);    // altura e período da ondulação
+            _f22 = WatchUi.loadResource(Rez.Fonts.F22);    // hora e xadrez da maré
+            return;
         }
+        _ring = WatchUi.loadResource(Rez.Fonts.Ring);
+        _f28 = WatchUi.loadResource(Rez.Fonts.F19);    // DTG do Navy, entre o 9 e o 3
+        _f17c = WatchUi.loadResource(Rez.Fonts.F19c);  // dia do DTG em xadrez, em 19 px
     }
 
     // Desenha sempre o ecrã inteiro (evita artefactos na subjanela).
@@ -164,20 +172,28 @@ class TaticoNavyView extends WatchUi.WatchFace {
             applyTheme();
         }
         _cond = Weather.getCurrentConditions();
+        if (demoValue(24, _style, _dark) == true) {
+            _cond = null;  // só em testes: relógio sem meteorologia
+        }
         _info = Activity.getActivityInfo();
         dc.setColor(_bg, _bg);
         dc.clear();
-        if (_style == 1) {
-            drawZulu(dc);
+        if (_style == 2) {
+            drawSurf(dc);
+            drawSurfSubscreen(dc);
         } else {
-            drawAnalog(dc);
+            if (_style == 1) {
+                drawZulu(dc);
+            } else {
+                drawAnalog(dc);
+            }
+            drawSubscreen(dc);
         }
-        drawSubscreen(dc);
         _cond = null;
         _info = null;
     }
 
-    // ---------- Navy e Surf ----------
+    // ---------- Navy ----------
 
     private function drawAnalog(dc as Dc) as Void {
         var clock = System.getClockTime();
@@ -197,20 +213,9 @@ class TaticoNavyView extends WatchUi.WatchFace {
         dc.setColor(_bg, _bg);
         dc.fillRectangle(_sx - 6, 0, 182 - _sx, _sy + 68);
 
-        if (_style == 0) {
-            // Sem ponteiros nem eixo ao centro: só os dois triângulos no anel.
-            drawPeripheralHand(dc, (hour % 12 + min / 60.0) * 30, _hourTri);
-            drawPeripheralHand(dc, min * 6, _minTri);
-        } else {
-            drawSword(dc, (hour % 12 + min / 60.0) * 30, _hourBlade, _hourLume);
-            drawSword(dc, min * 6, _minBlade, _minLume);
-            dc.setColor(_bg, _bg);
-            dc.fillCircle(88, 88, 6);
-            dc.setColor(_fg, _bg);
-            dc.fillCircle(88, 88, 5);
-            dc.setColor(_bg, _bg);
-            dc.fillCircle(88, 88, 1);
-        }
+        // Sem ponteiros nem eixo ao centro: só os dois triângulos no anel.
+        drawPeripheralHand(dc, (hour % 12 + min / 60.0) * 30, _hourTri);
+        drawPeripheralHand(dc, min * 6, _minTri);
 
         // Texto acima dos ponteiros para preservar a leitura dos dados e da escala.
         dc.setColor(_fg, Graphics.COLOR_TRANSPARENT);
@@ -219,112 +224,56 @@ class TaticoNavyView extends WatchUi.WatchFace {
             var cardinal = _numerals[k + 2] == 1;
             var cx = _numerals[k];
             var label = ((hour >= 12 && i != 12) ? i + 12 : i).toString();
-            if (_style == 0) {
-                if (i == 12) {
-                    // Círculo das 12h, por cima da marca grossa do anel (sem traço):
-                    // sem ambiguidade com os dois triângulos móveis.
-                    dc.setColor(_bg, _bg);
-                    dc.fillRectangle(83, 0, 11, 16);
-                    dc.setColor(_fg, Graphics.COLOR_TRANSPARENT);
-                    dc.fillCircle(88, 9, 6);
-                    continue;
-                }
-                if (!cardinal) {
-                    // Azimute em graus; nos lados, 3 px para dentro para não tocar nas marcas.
-                    label = (i * 30).format("%03d");
-                    if (i == 4) {
-                        cx -= 3;
-                    } else if (i == 8 || i == 10) {
-                        cx += 3;
-                    }
+            if (i == 12) {
+                // Círculo das 12h, por cima da marca grossa do anel (sem traço):
+                // sem ambiguidade com os dois triângulos móveis.
+                dc.setColor(_bg, _bg);
+                dc.fillRectangle(83, 0, 11, 16);
+                dc.setColor(_fg, Graphics.COLOR_TRANSPARENT);
+                dc.fillCircle(88, 9, 6);
+                continue;
+            }
+            if (!cardinal) {
+                // Azimute em graus; nos lados, 3 px para dentro para não tocar nas marcas.
+                label = (i * 30).format("%03d");
+                if (i == 4) {
+                    cx -= 3;
+                } else if (i == 8 || i == 10) {
+                    cx += 3;
                 }
             }
             centered(dc, cx, _numerals[k + 1], cardinal ? _f17 : _f9, label);
         }
         if (_showSignature) {
-            text(dc, 67, _style == 0 ? 20 : 36, _f9, "appleton");
-        }
-        if (_style == 2) {
-            drawWave(dc, 73, 122, _fg);  // onda por cima do 18
-            drawSurfLine(dc, 57, _fieldA);
-            drawSurfLine(dc, 68, _fieldB);
+            text(dc, 67, 20, _f9, "appleton");
         }
         if (_showDTG) {
+            // DTG (19 px) na linha do 9 e do 3, com a mesma linha de base; o dia em xadrez, como no Zulu.
             var day = value(14);
             var time = value(15);
-            if (_style == 0) {
-                // DTG (19 px) na linha do 9 e do 3, com a mesma linha de base; o dia em xadrez, como no Zulu.
-                var y = 76;
-                var dayW = dc.getTextWidthInPixels(day, _f28);
-                var gap = 6;
-                var navyLeft = (177 - dayW - gap - dc.getTextWidthInPixels(time, _f28)) / 2;
-                dc.setColor(_bg, Graphics.COLOR_TRANSPARENT);
-                for (var i = 0; i < 9; i++) {
-                    text(dc, navyLeft + i % 3 - 1, y + i / 3 - 1, _f28, day);
-                }
-                dc.setColor(_fg, Graphics.COLOR_TRANSPARENT);
-                for (var i = 0; i < 2; i++) {
-                    var x = navyLeft + 12 * i;
-                    var digit = day.substring(i, i + 1);
-                    if ((x + y) % 2 == 1) {
-                        digit = ((digit.toNumber() + 97).toChar()).toString();
-                    }
-                    text(dc, x, y, _f17c, digit);
-                }
-                outlined(dc, navyLeft + dayW + gap, y, _f28, time);
-            } else {
-                // Hora do tamanho do dia; o dia distingue-se pelo xadrez, como no Zulu.
-                var left = (151 - dc.getTextWidthInPixels(time, _f17)) / 2;
-                dc.setColor(_bg, Graphics.COLOR_TRANSPARENT);
-                for (var i = 0; i < 9; i++) {
-                    text(dc, left + i % 3 - 1, 96 + i / 3, _f17, day);
-                }
-                dc.setColor(_fg, Graphics.COLOR_TRANSPARENT);
-                for (var i = 0; i < 2; i++) {
-                    var digit = day.substring(i, i + 1);
-                    if ((left + 11 * i + 97) % 2 == 1) {
-                        digit = ((digit.toNumber() + 97).toChar()).toString();
-                    }
-                    text(dc, left + 11 * i, 97, _f17c, digit);
-                }
-                outlined(dc, left + 26, 97, _f17, time);
+            var y = 76;
+            var dayW = dc.getTextWidthInPixels(day, _f28);
+            var gap = 6;
+            var navyLeft = (177 - dayW - gap - dc.getTextWidthInPixels(time, _f28)) / 2;
+            dc.setColor(_bg, Graphics.COLOR_TRANSPARENT);
+            for (var i = 0; i < 9; i++) {
+                text(dc, navyLeft + i % 3 - 1, y + i / 3 - 1, _f28, day);
             }
+            dc.setColor(_fg, Graphics.COLOR_TRANSPARENT);
+            for (var i = 0; i < 2; i++) {
+                var x = navyLeft + 12 * i;
+                var digit = day.substring(i, i + 1);
+                if ((x + y) % 2 == 1) {
+                    digit = ((digit.toNumber() + 97).toChar()).toString();
+                }
+                text(dc, x, y, _f17c, digit);
+            }
+            outlined(dc, navyLeft + dayW + gap, y, _f28, time);
         }
-        // No Surf a onda ocupa o lugar das coordenadas.
         var line = dataLine();
-        if (_style == 0 && line.length() > 0) {
+        if (line.length() > 0) {
             outlined(dc, (177 - dc.getTextWidthInPixels(line, _f9)) / 2, 98, _f9, line);  // logo por baixo do DTG
         }
-    }
-
-    // Linha de dados do Surf: triângulo + hora para o sol, sigla + valor para o resto.
-    private function drawSurfLine(dc as Dc, y, id) as Void {
-        if (id == 9) {
-            return;
-        }
-        if (id == 5 || id == 6) {
-            text(dc, 40, y + 3, _icons, id == 5 ? "^" : "v");
-            text(dc, 50, y, _f9, value(id));
-        } else {
-            var line = fieldLabel(id) + " " + fieldText(id);
-            text(dc, 40, y, _f9, line);
-            var arrow = id == 4 ? fieldIcon(id) : null;
-            if (arrow != null) {
-                text(dc, 42 + dc.getTextWidthInPixels(line, _f9), y + 1, _icons, arrow);
-            }
-        }
-    }
-
-    // Espada: contorno na cor do fundo, lâmina com faixa interior e pomo na cauda.
-    private function drawSword(dc as Dc, angle, blade, lume) as Void {
-        dc.setColor(_bg, _bg);
-        dc.fillPolygon(handPoints(angle, _pommel, 1.5));
-        dc.fillPolygon(handPoints(angle, blade, 1.5));
-        dc.setColor(_fg, _bg);
-        dc.fillPolygon(handPoints(angle, _pommel, 0));
-        dc.fillPolygon(handPoints(angle, blade, 0));
-        dc.setColor(_bg, _bg);
-        dc.fillPolygon(handPoints(angle, lume, 0));
     }
 
     // Ponteiro periférico do Navy: triângulo com contorno na cor do fundo.
@@ -333,54 +282,6 @@ class TaticoNavyView extends WatchUi.WatchFace {
         dc.fillPolygon(handPoints(angle, shape, 1));
         dc.setColor(_fg, _bg);
         dc.fillPolygon(handPoints(angle, shape, 0));
-    }
-
-    // Onda do Surf: traço único (sem preenchimento) que sobe, enrola numa
-    // espiral na crista e sai em cauda tracejada. (ox, oy): canto superior
-    // esquerdo da caixa (48 x 20 px).
-    private function drawWave(dc as Dc, ox as Number, oy as Number, fgColor as Number) as Void {
-        dc.setColor(fgColor, Graphics.COLOR_TRANSPARENT);
-        dc.setPenWidth(2);
-
-        var steps = 20;
-        var prev = [ox + 2, oy + 15];
-        for (var i = 1; i <= steps; i++) {
-            var pt = cubicBezier([2, 15], [9, 17], [14, 4], [22, 3], i.toFloat() / steps);
-            var cur = [ox + pt[0], oy + pt[1]];
-            dc.drawLine(prev[0], prev[1], cur[0], cur[1]);
-            prev = cur;
-        }
-
-        var curlSteps = 18;
-        for (var i = 1; i <= curlSteps; i++) {
-            var pt = spiralPoint(25, 8, 5.5, 1.2, -140, 220, i.toFloat() / curlSteps);
-            var cur = [ox + pt[0], oy + pt[1]];
-            dc.drawLine(prev[0], prev[1], cur[0], cur[1]);
-            prev = cur;
-        }
-
-        // Cauda tracejada a partir de meio caminho (espuma a dissipar-se).
-        var tailSteps = 16;
-        for (var i = 1; i <= tailSteps; i++) {
-            var pt = cubicBezier([prev[0] - ox, prev[1] - oy], [33, 14], [39, 13], [46, 12], i.toFloat() / tailSteps);
-            var cur = [ox + pt[0], oy + pt[1]];
-            if (i <= tailSteps / 2 || i % 2 == 0) {
-                dc.drawLine(prev[0], prev[1], cur[0], cur[1]);
-            }
-            prev = cur;
-        }
-    }
-
-    private function cubicBezier(p0, p1, p2, p3, t) {
-        var u = 1 - t;
-        return [u * u * u * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t * t * t * p3[0],
-            u * u * u * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t * t * t * p3[1]];
-    }
-
-    private function spiralPoint(cx, cy, r0, r1, a0, a1, t) {
-        var a = Math.toRadians(a0 + (a1 - a0) * t);
-        var r = r0 + (r1 - r0) * t;
-        return [cx + r * Math.cos(a), cy + r * Math.sin(a)];
     }
 
     // Converte uma forma [distância, desvio] em pontos no ecrã (0° = 12 horas).
@@ -455,6 +356,344 @@ class TaticoNavyView extends WatchUi.WatchFace {
         }
     }
 
+    // ---------- Surf ----------
+    //
+    // Posições da tabela do estilo Surf. "Topo" é o topo dos algarismos e
+    // maiúsculas; o texto desenha-se a partir do topo da caixa da fonte, por
+    // isso subtrai-se o desvio dos algarismos: 2 px na f9, 3 px na f13.
+    // f22 e f28: a linha de base fica em y + 21 e y + 26 (último píxel aceso uma linha acima).
+
+    private function drawSurf(dc as Dc) as Void {
+        var now = surfNow();
+        var t = Gregorian.info(new Time.Moment(now), Time.FORMAT_SHORT);
+        dc.setColor(_fg, Graphics.COLOR_TRANSPARENT);
+
+        // Hora (base y = 44) e data em português.
+        text(dc, 26, 23, _f22, t.hour.format("%02d") + ":" + t.min.format("%02d"));
+        text(dc, 26, 48, _f9, ["DOM", "SEG", "TER", "QUA", "QUI", "SEX", "SAB"][t.day_of_week - 1]
+            + " " + t.day.toString() + " "
+            + ["JAN", "FEV", "MAR", "ABR", "MAI", "JUN", "JUL", "AGO", "SET", "OUT", "NOV", "DEZ"][t.month - 1]);
+        dc.fillRectangle(8, 64, 101, 1);
+        dc.fillRectangle(4, 104, 168, 1);
+
+        // Ondulação: seta para onde vai, altura e período (base y = 97).
+        var sea = surfSea();
+        var height = "--";
+        var period = "--";
+        var unit = "s";
+        if (sea != null) {
+            // Dados de mar com mais de 8 h: "!" a seguir ao período.
+            var age = sea["r"] != null ? sea["r"] : sea["t"];
+            if (age != null && now - age > 28800) {
+                unit = "s!";
+            }
+            if (sea["d"] != null) {
+                drawArrow(dc, 24, 86, 9, sea["d"] + 180);
+            }
+            if (sea["h"] != null) {
+                height = sea["h"].format("%.1f");
+            }
+            if (sea["p"] != null) {
+                period = round(sea["p"]).toString();
+            }
+        }
+        bigWithUnit(dc, 42, height, "m");
+        bigWithUnit(dc, 108, period, unit);
+
+        var tides = surfTides();
+        drawTide(dc, now, tides);
+
+        // Próximas duas marés.
+        var next = [] as Array;
+        if (tides != null) {
+            for (var i = 0; i < tides.size() && next.size() < 2; i++) {
+                if (tides[i][0] > now) {
+                    next.add(tides[i]);
+                }
+            }
+        }
+        var status = surfStatus();
+        if (status != null) {
+            centered(dc, 88, 130, _f9, status);
+        } else {
+            drawTideLabel(dc, 22, next.size() > 0 ? next[0] : null);
+            drawTideLabel(dc, 96, next.size() > 1 ? next[1] : null);
+        }
+
+        // Água: onda pequena e temperatura.
+        for (var x = 40; x <= 54; x++) {
+            var y = waveY(x);
+            var yp = x > 40 ? waveY(x - 1) : y;
+            dc.fillRectangle(x, y < yp ? y : yp, 1, (y - yp).abs() + 1);
+        }
+        var water = "--";
+        if (sea != null && sea["w"] != null) {
+            water = round(sea["w"]).toString() + "°";
+        }
+        surfText(dc, 59, 143, _f13, water);
+
+        // Pôr do sol: meio disco sobre a linha do horizonte.
+        dc.fillCircle(100, 153, 6);
+        dc.setColor(_bg, _bg);
+        dc.fillRectangle(93, 154, 15, 7);
+        dc.setColor(_fg, Graphics.COLOR_TRANSPARENT);
+        dc.fillRectangle(91, 153, 19, 1);
+        surfText(dc, 112, 143, _f13, surfSunset());
+
+        if (_showSignature) {
+            centered(dc, 88, 161, _f9, "appleton");
+        }
+    }
+
+    // Texto do Surf em 9 ou 13 px; "--" (valor em falta) desenha-se com dois traços
+    // legíveis, porque o hífen das fontes pequenas é curto demais.
+    private function surfText(dc as Dc, x, y, font, str) as Void {
+        if (!str.equals("--")) {
+            text(dc, x, y, font, str);
+            return;
+        }
+        var big = font == _f13 ? 1 : 0;
+        for (var i = 0; i < 2; i++) {
+            dc.fillRectangle(x + (6 + big) * i, y + 4 + 3 * big, 4 + big, 2);
+        }
+    }
+
+    private function surfTextWidth(dc as Dc, font, str) as Number {
+        return str.equals("--") ? (font == _f13 ? 12 : 10) : dc.getTextWidthInPixels(str, font);
+    }
+
+    private function surfCentered(dc as Dc, cx, y, font, str) as Void {
+        surfText(dc, (2 * cx + 1 - surfTextWidth(dc, font, str)) / 2, y, font, str);
+    }
+
+    // Número grande (28 px) com a unidade em 13 px, 2 px depois, na mesma linha de base.
+    private function bigWithUnit(dc as Dc, x, str, unit) as Void {
+        text(dc, x, 71, _f28, str);
+        text(dc, x + dc.getTextWidthInPixels(str, _f28) + 2, 84, _f13, unit);
+    }
+
+    // Onda da água: duas ondulações de 7 px, 2 px para cada lado de y = 151.
+    private function waveY(x) as Number {
+        return 151 - round(2 * Math.sin(2 * Math.PI * (x - 40) / 7.0));
+    }
+
+    // Gráfico da maré: de agora - 3 h a agora + 9 h, 12 px por hora (5 min por coluna).
+    // Curva de 2 px, xadrez por baixo até à linha de base (y = 127), centro y = 117 ± 8 px.
+    private function drawTide(dc as Dc, now, tides) as Void {
+        var start = now - 10800;
+        var ys = new [145];
+        var any = false;
+        if (tides != null && tides.size() > 1) {
+            // Escala: mínimo e máximo dos extremos que delimitam a janela.
+            var lo = null;
+            var hi = null;
+            for (var i = 0; i + 1 < tides.size(); i++) {
+                if (tides[i + 1][0] >= start && tides[i][0] <= start + 43200) {
+                    for (var j = i; j <= i + 1; j++) {
+                        var h = tides[j][1];
+                        lo = (lo == null || h < lo) ? h : lo;
+                        hi = (hi == null || h > hi) ? h : hi;
+                    }
+                }
+            }
+            var k = 0;
+            for (var x = 0; x < 145 && lo != null; x++) {
+                var tt = start + x * 300;
+                while (k + 2 < tides.size() && tides[k + 1][0] < tt) {
+                    k++;
+                }
+                var a = tides[k];
+                var b = tides[k + 1];
+                if (tt >= a[0] && tt <= b[0] && b[0] > a[0]) {
+                    var h = a[1] + (b[1] - a[1]) * (1 - Math.cos(Math.PI * (tt - a[0]) / (b[0] - a[0]))) / 2;
+                    ys[x] = hi > lo ? 125 - round(16 * (h - lo) / (hi - lo)) : 117;
+                    any = true;
+                }
+            }
+        }
+
+        if (any) {
+            // Xadrez em bloco e, por cima, apaga-se coluna a coluna o que fica acima da curva.
+            text(dc, 16, 109, _f22, "#");
+            dc.setColor(_bg, _bg);
+            for (var x = 0; x < 145; x++) {
+                dc.fillRectangle(16 + x, 109, 1, ys[x] == null ? 18 : ys[x] - 109);
+            }
+            dc.setColor(_fg, Graphics.COLOR_TRANSPARENT);
+            for (var x = 0; x < 145; x++) {
+                var y = ys[x];
+                if (y != null) {
+                    var yp = (x > 0 && ys[x - 1] != null) ? ys[x - 1] : y;
+                    dc.fillRectangle(16 + x, y < yp ? y : yp, 1, (y - yp).abs() + 2);
+                }
+            }
+        }
+        dc.fillRectangle(16, 127, 145, 1);
+
+        // Agora: traço vertical; com curva, anel sobre ela e o traço corta o xadrez.
+        var yNow = ys[36];
+        if (yNow == null) {
+            dc.fillRectangle(52, 106, 1, 22);
+            return;
+        }
+        dc.fillRectangle(52, 106, 1, yNow - 106);
+        dc.setColor(_bg, _bg);
+        dc.fillRectangle(52, yNow + 3, 1, 127 - yNow - 3);
+        dc.setColor(_fg, Graphics.COLOR_TRANSPARENT);
+        dc.fillCircle(52, yNow, 3);
+        dc.setColor(_bg, _bg);
+        dc.fillCircle(52, yNow, 1);
+        dc.setColor(_fg, Graphics.COLOR_TRANSPARENT);
+    }
+
+    // Triângulo de 6 px (ponta para cima = preia-mar) e "HH:MM 0.0M", topo y = 132.
+    private function drawTideLabel(dc as Dc, x, tide) as Void {
+        if (tide == null) {
+            surfText(dc, x + 9, 130, _f9, "--");
+            return;
+        }
+        for (var r = 0; r < 6; r++) {
+            var w = 2 + 2 * (r / 2);
+            dc.fillRectangle(x + (6 - w) / 2, tide[2] == 1 ? 133 + r : 138 - r, w, 1);
+        }
+        var t = Gregorian.info(new Time.Moment(tide[0]), Time.FORMAT_SHORT);
+        text(dc, x + 9, 130, _f9, t.hour.format("%02d") + ":" + t.min.format("%02d") + " "
+            + tide[1].format("%.1f") + "M");
+    }
+
+    // Seta com traço de 3 px e ponta cheia, centrada em (cx, cy), a apontar
+    // para o rumo dado (0 = cima, sentido dos ponteiros). Usa a cor atual.
+    // Um só polígono de 7 pontos inteiros: arestas iguais em qualquer ângulo.
+    private function drawArrow(dc as Dc, cx, cy, half, bearing) as Void {
+        var a = Math.toRadians(bearing);
+        var dx = Math.sin(a);
+        var dy = -Math.cos(a);
+        // [distância ao centro, desvio lateral]: cauda, pescoço, asa, ponta.
+        var shape = [[-half, 1.2], [half - 7, 1.2], [half - 7, 5], [half, 0], [half - 7, -5],
+            [half - 7, -1.2], [-half, -1.2]];
+        var pts = [];
+        for (var i = 0; i < shape.size(); i++) {
+            var r = shape[i][0];
+            var off = shape[i][1];
+            pts.add([round(cx + r * dx - off * dy), round(cy + r * dy + off * dx)]);
+        }
+        dc.fillPolygon(pts);
+    }
+
+    // Subjanela do Surf: círculo cheio, seta do vento, velocidade e origem.
+    private function drawSurfSubscreen(dc as Dc) as Void {
+        var cx = _sx + 31;
+        var cy = _sy + 31;
+        dc.setColor(_fg, _fg);
+        dc.fillCircle(cx, cy, 31);
+        dc.setColor(_bg, Graphics.COLOR_TRANSPARENT);
+        var bearing = windBearing();
+        var from = "--";
+        if (bearing != null) {
+            drawArrow(dc, cx, cy - 13, 8, bearing + 180);
+            from = ["N", "NE", "E", "SE", "S", "SO", "O", "NO"][((round(bearing) % 360 + 382) % 360) / 45];
+        }
+        var speed = value(4);
+        surfCentered(dc, cx, cy - 2, _f13, speed.substring(0, 2).equals("--") ? "--" : speed);
+        surfCentered(dc, cx, cy + 13, _f9, from);
+    }
+
+    // Pôr do sol de hoje na praia, em hora local: Weather.getSunset (API 3.3.0,
+    // existe no Instinct 3) e, se não der resposta, a equação do sol.
+    private function surfSunset() as String {
+        var demo = demoValue(6, 2, _dark);
+        if (demo != null) {
+            return demo;
+        }
+        var pos = surfPosition();
+        if (pos == null) {
+            return "--";
+        }
+        if (Weather has :getSunset) {
+            var m = Weather.getSunset(new Position.Location({:latitude => pos[0],
+                :longitude => pos[1], :format => :degrees}), Time.now());
+            if (m != null) {
+                var t = Gregorian.info(m, Time.FORMAT_SHORT);
+                return t.hour.format("%02d") + ":" + t.min.format("%02d");
+            }
+        }
+        var v = sunTime(false, pos);
+        return v.equals("--:--") ? "--" : v;
+    }
+
+    // Posição da praia: SpotLat/SpotLon das definições; se vazias, a última conhecida.
+    private function surfPosition() {
+        return _spot != null ? _spot : location();
+    }
+
+    // Instante atual em segundos (fixo na build de demonstração).
+    private function surfNow() as Number {
+        var demo = demoValue(20, 2, _dark);
+        return demo != null ? demo : Time.now().value();
+    }
+
+    // Relê os dados da Stormglass guardados (no arranque e quando chegam dados novos).
+    function reloadSurf() as Void {
+        if (_style != 2) {
+            _sgTides = null;
+            _sgSea = null;
+            _sgErr = null;
+            return;
+        }
+        _sgTides = Application.Storage.getValue("sgTides");
+        _sgSea = Application.Storage.getValue("sgSea");
+        _sgErr = Application.Storage.getValue("sgErr");
+    }
+
+    // Extremos da maré [[instante, altura m, 1 preia-mar / 0 baixa-mar], ...], por ordem; ou null.
+    // Sem chave, ou com dados de outra posição, não há marés.
+    private function surfTides() {
+        var demo = demoValue(21, 2, _dark);
+        if (demo != null) {
+            return demo;
+        }
+        var d = _sgTides;
+        if (_hasKey && d instanceof Dictionary && d["x"] instanceof Array
+                && !surfMoved(d["l"], surfPosition())) {
+            return d["x"];
+        }
+        return null;
+    }
+
+    // Mar {"t" leitura, "r" pedido, "h" altura m, "p" período s, "d" origem °, "w" água °C}; ou null.
+    private function surfSea() {
+        var demo = demoValue(22, 2, _dark);
+        if (demo != null) {
+            return demo;
+        }
+        var d = _sgSea;
+        if (_hasKey && d instanceof Dictionary && !surfMoved(d["l"], surfPosition())) {
+            return d;
+        }
+        return null;
+    }
+
+    // Aviso no lugar das próximas marés: "KEY?" sem chave ou com chave recusada,
+    // "QUOTA" com o limite diário da Stormglass atingido; null se está tudo bem.
+    private function surfStatus() {
+        if (demoValue(20, 2, _dark) != null) {
+            return null;
+        }
+        if (!_hasKey) {
+            return "KEY?";
+        }
+        return _sgErr instanceof String ? _sgErr : null;
+    }
+
+    // Direção de onde sopra o vento, em graus, ou null.
+    private function windBearing() {
+        var demo = demoValue(23, 2, _dark);
+        if (demo != null) {
+            return demo;
+        }
+        return _cond != null ? _cond.windBearing : null;
+    }
+
     // ---------- Subjanela ----------
 
     // Fundo invertido em relação ao mostrador.
@@ -464,34 +703,31 @@ class TaticoNavyView extends WatchUi.WatchFace {
         dc.fillCircle(cx, _sy + 31, 31);
         dc.setColor(_bg, Graphics.COLOR_TRANSPARENT);
 
-        // Linha 1: fonte de 17 px (13 px no Surf), descendo de tamanho se não couber no círculo.
+        // Linha 1: fonte de 17 px, descendo de tamanho se não couber no círculo.
         var top = fieldText(_bubbleA);
         var icon = fieldIcon(_bubbleA);
-        if (_style != 2 && iconTextWidth(dc, _f17, top, icon) <= 48) {
+        if (iconTextWidth(dc, _f17, top, icon) <= 48) {
             iconText(dc, cx, _sy + 11, _f17, top, icon);
         } else if (iconTextWidth(dc, _f13, top, icon) <= 52) {
             iconText(dc, cx, _sy + 14, _f13, top, icon);
         } else {
             iconText(dc, cx, _sy + 16, _f9, top, icon);
         }
-        // Linha 2: 13 px (9 px no Surf).
+        // Linha 2: 13 px, ou 9 px se não couber.
         var bottom = fieldText(_bubbleB);
         icon = fieldIcon(_bubbleB);
-        if (_style != 2 && iconTextWidth(dc, _f13, bottom, icon) <= 54) {
+        if (iconTextWidth(dc, _f13, bottom, icon) <= 54) {
             iconText(dc, cx, _sy + 34, _f13, bottom, icon);
         } else {
             iconText(dc, cx, _sy + 36, _f9, bottom, icon);
         }
     }
 
-    // Ícone que acompanha um campo: seta do vento em todos os estilos, fase da lua no Surf.
+    // Ícone que acompanha um campo: seta do vento.
     private function fieldIcon(id) {
         if (id == 4) {
             var arrow = value(11);
             return arrow.length() > 0 ? arrow : null;
-        }
-        if (id == 7 && _style == 2) {
-            return value(12);
         }
         return null;
     }
@@ -613,7 +849,7 @@ class TaticoNavyView extends WatchUi.WatchFace {
             }
             return _speedUnit == 1 ? "--km/h" : "--KT";
         } else if (id == 5 || id == 6) {
-            return sunTime(id == 5);
+            return sunTime(id == 5, location());
         } else if (id == 7 || id == 12) {
             // Idade da lua desde a lua nova de 6 de janeiro de 2000 (mês sinódico em segundos).
             var p = (Time.now().value() - 947182440) / 2551442.9;
@@ -752,10 +988,9 @@ class TaticoNavyView extends WatchUi.WatchFace {
             + (minutes / 10).format("%02d") + "." + (minutes % 10).toString();
     }
 
-    // Hora local do nascer ou do pôr do sol na última posição conhecida ("HH:MM").
+    // Hora local do nascer ou do pôr do sol na posição dada ("HH:MM").
     // Equação do nascer do sol, em dias desde 1 de janeiro de 2000 às 12h UTC.
-    private function sunTime(rise) as String {
-        var loc = location();
+    private function sunTime(rise, loc) as String {
         if (loc == null) {
             return "--:--";
         }

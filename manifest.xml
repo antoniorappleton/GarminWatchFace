@@ -17,6 +17,9 @@
             <iq:uses-permission id="Positioning"/>
             <!-- Altitude e pressão quando não há atividade em curso -->
             <iq:uses-permission id="SensorHistory"/>
+            <!-- Surf: serviço em segundo plano que pede marés e mar à Stormglass -->
+            <iq:uses-permission id="Background"/>
+            <iq:uses-permission id="Communications"/>
         </iq:permissions>
         <iq:languages>
             <iq:language>por</iq:language>

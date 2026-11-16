@@ -1,7 +1,7 @@
 param(
     [Parameter(Mandatory = $true)]
     [string] $DeveloperKey,
-    [ValidateSet("NavyLight", "NavyDark", "Surf", "ZuluLight", "ZuluDark")]
+    [ValidateSet("NavyLight", "NavyDark", "Surf", "SurfLight", "ZuluLight", "ZuluDark")]
     [string] $Variant = "NavyDark",
     [string] $DeviceId = "instinct3solar45mm"
 )
@@ -23,6 +23,7 @@ $jungle = @{
     NavyLight = "test-navy-light.jungle"
     NavyDark = "test-navy-dark.jungle"
     Surf = "test-surf.jungle"
+    SurfLight = "test-surf-light.jungle"
     ZuluLight = "test-zulu-light.jungle"
     ZuluDark = "test-zulu-dark.jungle"
 }[$Variant]

@@ -2,7 +2,8 @@
 
 Tudo o que o mostrador desenha, exceto os ponteiros, vem de fontes de píxeis:
   f9, f13, f17   texto (DejaVu Sans Condensed Bold, limiar fixo, sem cinzentos)
-  f28            HHMM + fuso do Zulu
+  f28            HHMM + fuso do Zulu; altura e período do Surf
+  f22            hora do Surf e xadrez do gráfico da maré
   f19            HHMMZ do Navy
   f17c, f19c, f46  dia do DTG (Surf, Navy e Zulu), já em xadrez ("cinzento"), nas duas paridades
   icons          setas de vento, fases da lua, triângulos, serra, bússola
@@ -26,7 +27,7 @@ THRESHOLD = 110  # 1 bit: o ecrã MIP só tem preto e branco
 
 UPPER = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 DIGITS = "0123456789"
-TEXT = DIGITS + UPPER + "abcdefghijklmnopqrstuvwxyz" + " .:%-/"
+TEXT = DIGITS + UPPER + "abcdefghijklmnopqrstuvwxyz" + " .:%-/!?"
 
 
 def art(*rows):
@@ -236,7 +237,14 @@ if __name__ == "__main__":
     write_font(*text_font("f13", 13, TEXT, degree=(ring5[1:, 1:] | ring5[:-1, :-1], 1, 3, 6)))
     # f17 também serve a linha 1 da janela: precisa das unidades e dos rumos.
     write_font(*text_font("f17", 17, DIGITS + "-%/KTNESWZkmhft", degree=(ring5, 2, 3, 8)))
-    write_font(*text_font("f28", 28, DIGITS + UPPER))
+    # f28: HHMM do Zulu; o Surf usa também "." e "-" (altura e período da ondulação).
+    write_font(*text_font("f28", 28, DIGITS + UPPER + ".-"))
+    # f22: hora do Surf, mais o bloco em xadrez que enche a curva da maré
+    # ('#': 145 x 18 px, aceso onde (x + y) do ecrã é par quando desenhado em (16, 109)).
+    name, lh, base, glyphs = text_font("f22", 22, DIGITS + ":-")
+    yy, xx = np.mgrid[0:18, 0:145]
+    glyphs.append((ord("#"), ((xx + 16 + yy + 109) % 2) == 0, 0, 0, 145))
+    write_font(name, lh, base, glyphs)
     write_font(*text_font("f19", 19, DIGITS + "Z"))  # DTG do Navy, entre o 9 e o 3
     for name, size in (("f17c", 17), ("f19c", 19), ("f46", 46)):  # dias do DTG em xadrez
         name, lh, base, glyphs = text_font(name, size, DIGITS)

@@ -183,4 +183,13 @@
             <listEntry value="9">@Strings.None</listEntry>
         </settingConfig>
     </setting>
+    <setting propertyKey="@Properties.StormglassKey" title="@Strings.StormglassKeyTitle">
+        <settingConfig type="password"/>
+    </setting>
+    <setting propertyKey="@Properties.SpotLat" title="@Strings.SpotLatTitle">
+        <settingConfig type="alphaNumeric" maxLength="12"/>
+    </setting>
+    <setting propertyKey="@Properties.SpotLon" title="@Strings.SpotLonTitle">
+        <settingConfig type="alphaNumeric" maxLength="12"/>
+    </setting>
 </settings>
