@@ -667,7 +667,9 @@ class TaticoNavyView extends WatchUi.WatchFace {
     }
 
     // Aviso no lugar das próximas marés: "KEY?" sem chave ou com chave recusada,
-    // "QUOTA" com o limite diário da Stormglass atingido; null se está tudo bem.
+    // "QUOTA" com o limite diário da Stormglass atingido; sem marés ainda,
+    // "GPS?" sem posição, "ERRO n" com o último erro de rede ou "A PEDIR";
+    // null se está tudo bem.
     private function surfStatus() {
         if (demoValue(20, 2, _dark) != null) {
             return null;
@@ -675,7 +677,17 @@ class TaticoNavyView extends WatchUi.WatchFace {
         if (!_hasKey) {
             return "KEY?";
         }
-        return _sgErr instanceof String ? _sgErr : null;
+        if (_sgErr instanceof String) {
+            return _sgErr;
+        }
+        if (surfTides() != null) {
+            return null;
+        }
+        if (surfPosition() == null) {
+            return "GPS?";
+        }
+        var net = Application.Storage.getValue("sgNet");
+        return net instanceof Number ? "ERRO " + net.toString() : "A PEDIR";
     }
 
     // Direção de onde sopra o vento, em graus, ou null.
@@ -992,7 +1004,10 @@ class TaticoNavyView extends WatchUi.WatchFace {
             _loc = Application.Storage.getValue("loc");
         }
         if (_loc == null && _cond != null && _cond.observationLocationPosition != null) {
-            return _cond.observationLocationPosition.toDegrees();
+            // Grava-se também: é a posição que o serviço do Surf usa para os pedidos.
+            var deg = _cond.observationLocationPosition.toDegrees();
+            _loc = [deg[0], deg[1]];
+            Application.Storage.setValue("loc", _loc);
         }
         return _loc;
     }

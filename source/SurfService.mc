@@ -18,6 +18,7 @@ import Toybox.Time.Gregorian;
 //   sgLog    instantes dos pedidos que chegaram ao servidor nas últimas 24 h (máx. 8)
 //   sgTry    instante da última tentativa de marés (evita insistir numa que falha)
 //   sgErr    "KEY?" ou "QUOTA"; sgErrT instante do erro
+//   sgNet    último código de erro de outro tipo (rede, servidor), só para o aviso no mostrador
 //   sgSmall  true depois de uma resposta grande demais (-402/-403): marés de -6 h a +24 h
 //   loc      última posição conhecida, gravada pelo mostrador
 // A chave nunca é escrita em Storage nem na consola: só segue no cabeçalho do pedido.
@@ -257,11 +258,13 @@ function surfStore(data) as Void {
         if (kind == 1) {
             Application.Storage.setValue("sgTides", {"t" => now, "l" => data["l"], "x" => data["x"]});
             Application.Storage.deleteValue("sgErr");
+            Application.Storage.deleteValue("sgNet");
         } else if (kind == 2) {
             data.remove("k");
             data["r"] = now;
             Application.Storage.setValue("sgSea", data);
             Application.Storage.deleteValue("sgErr");
+            Application.Storage.deleteValue("sgNet");
         } else {
             var code = data["e"];
             if (code == 401 || code == 403) {
@@ -273,6 +276,8 @@ function surfStore(data) as Void {
             } else if (code == -402 || code == -403) {
                 Application.Storage.setValue("sgSmall", true);  // próximo pedido de marés mais curto
                 System.println("SG resposta grande demais (" + code + "): intervalo das mares reduzido");
+            } else if (code instanceof Number) {
+                Application.Storage.setValue("sgNet", code);
             }
             // Sem telemóvel ou erro de rede: mantêm-se os últimos dados guardados.
         }

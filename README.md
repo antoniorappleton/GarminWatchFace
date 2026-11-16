@@ -54,7 +54,10 @@ próximo do zero hidrográfico das tabelas portuguesas) e o mar de 4 em 4 horas
 (ondulação principal e temperatura da água, fonte `sg`). Os dados ficam
 guardados no relógio: sem telemóvel mantêm-se os últimos, e um `!` a seguir
 ao período indica dados de mar com mais de 8 horas. Com a chave recusada
-aparece `KEY?`; com o limite diário atingido, `QUOTA`.
+aparece `KEY?`; com o limite diário atingido, `QUOTA`. Enquanto não houver
+marés, a mesma linha diz porquê: `GPS?` (sem posição), `ERRO n` (último erro
+de rede ou do servidor) ou `A PEDIR`. Os dados chegam por partes: primeiro as
+marés e, uns 5 minutos depois, o mar.
 
 ## Recursos gráficos
 
