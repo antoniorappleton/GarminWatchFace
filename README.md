@@ -11,8 +11,8 @@ por `tools/gen_assets.py`.
   para as horas) deslizam ao longo do anel das marcas, círculo nas 12h, horas
   12/24 nas 3, 6 e 9 e azimute em graus nas restantes posições. Ao centro:
   data, próximo evento do calendário (hora e título, como o relógio os dá;
-  `SEM EVENTOS` se não houver) e passos do dia. A janela superior mostra o
-  nascer e o pôr do sol. O tema automático troca às 06:00 e às 18:00 (hora
+  `SEM EVENTOS` se não houver) e passos do dia. A janela superior fica sem
+  dados: as marcas, o 030 e o 060 e os ponteiros veem-se através dela. O tema automático troca às 06:00 e às 18:00 (hora
   local) e pode ser claro de dia e escuro de noite, ou o inverso.
 - **Surf** — digital, tema claro, escuro ou automático, dedicado às condições
   de surf: hora e data, ondulação (seta, altura e período), gráfico da maré
@@ -82,7 +82,7 @@ Para abrir qualquer variante de referência no simulador:
 ```
 
 Estas builds usam dados fixos; Navy (claro e escuro) mostra 10:07 de segunda,
-16 de novembro, com reunião às 14:30, 8 432 passos e sol das 07:24 às 17:28, e
+16 de novembro, com reunião às 14:30 e 8 432 passos, e
 Surf (escuro e claro) mostra segunda, 16 de novembro, às 16:33, com ondulação
 de 1.8 m a 12 s, baixa-mar às 20:45 e preia-mar às 02:57. Zulu também está
 disponível nos dois temas:

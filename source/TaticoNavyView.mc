@@ -16,8 +16,8 @@ import Toybox.Weather;
 // Tático Navy — mostradores táticos para o Instinct 3 Solar (176 x 176 px, 1 bit).
 //
 // Três estilos, escolhidos nas definições:
-//   0 Navy  analógico, claro ou escuro: data, próximo evento e passos ao centro,
-//           nascer e pôr do sol na subjanela
+//   0 Navy  analógico, claro ou escuro: data, próximo evento e passos ao centro;
+//           subjanela sem dados (o anel e os ponteiros continuam por baixo dela)
 //   1 Zulu  digital, claro ou escuro
 //   2 Surf  digital, claro ou escuro: ondulação, gráfico da maré, água,
 //           pôr do sol e vento na subjanela
@@ -82,7 +82,7 @@ class TaticoNavyView extends WatchUi.WatchFace {
     private var _minTri = [[73, 11], [87, 0], [73, -11]];
 
     // Numerais das 3 às 12: centro x, topo y, cardeal (1 = fonte de 17 px).
-    // Os das posições 1 e 2 ficam sempre por baixo da subjanela.
+    // Os das posições 1 e 2 (030 e 060) desenham-se à parte, em drawAnalog.
     private var _numerals = [150, 78, 1, 148, 116, 0, 122, 142, 0, 88, 140, 1, 53, 142, 0,
         28, 117, 0, 26, 78, 1, 28, 47, 0, 53, 22, 0, 88, 16, 1];
 
@@ -204,32 +204,11 @@ class TaticoNavyView extends WatchUi.WatchFace {
             min = demoValue(17, _style, _dark);
         }
 
-        // Subjanela em contorno (fundo do mostrador, aro de 2 px); o anel passa por cima do aro.
-        var scx = _sx + 31;
-        var scy = _sy + 31;
-        dc.setColor(_fg, _fg);
-        dc.fillCircle(scx, scy, 31);
-        dc.setColor(_bg, _bg);
-        dc.fillCircle(scx, scy, 29);
-
-        // Anel das marcas (4 mosaicos); dentro da subjanela só fica junto ao aro.
+        // Anel das marcas (4 mosaicos), completo: a subjanela fica sem dados,
+        // para se verem as marcas e os ponteiros também nesse quarto.
         dc.setColor(_fg, Graphics.COLOR_TRANSPARENT);
         for (var i = 0; i < 4; i++) {
             text(dc, 88 * (i % 2), 88 * (i / 2), _ring, i.toString());
-        }
-        dc.setColor(_bg, _bg);
-        dc.fillCircle(scx, scy, 25);
-        dc.setColor(_fg, Graphics.COLOR_TRANSPARENT);
-
-        // Subjanela: nascer e pôr do sol, com o triângulo de cada um. Fica por baixo
-        // dos ponteiros: entre os minutos 2 e 15 o dos minutos passa por cima dela.
-        for (var i = 0; i < 2; i++) {
-            var sun = value(5 + i);
-            var w = 9 + dc.getTextWidthInPixels(sun, _f13);
-            var x = (2 * scx + 1 - w) / 2;
-            var y = scy - 13 + 15 * i;
-            text(dc, x, y + 4, _icons, i == 0 ? "^" : "v");
-            text(dc, x + 9, y, _f13, sun);
         }
 
         // Sem ponteiros nem eixo ao centro: só os dois triângulos no anel.
@@ -259,6 +238,9 @@ class TaticoNavyView extends WatchUi.WatchFace {
             }
             centered(dc, cx, _numerals[k + 1], cardinal ? _f17 : _f9, label);
         }
+        // 030 e 060, simétricos do 330 e do 300.
+        centered(dc, 123, 22, _f9, "030");
+        centered(dc, 145, 47, _f9, "060");
         if (_showSignature) {
             outlined(dc, (177 - dc.getTextWidthInPixels("appleton", _f9)) / 2, 31, _f9, "appleton");
         }
