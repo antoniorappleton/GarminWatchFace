@@ -55,30 +55,6 @@
             <listEntry value="1">@Strings.UnitKmh</listEntry>
         </settingConfig>
     </setting>
-    <setting propertyKey="@Properties.NavyBubble1" title="@Strings.NavyBubble1Title">
-        <settingConfig type="list">
-            <listEntry value="0">@Strings.FieldTemp</listEntry>
-            <listEntry value="1">@Strings.FieldRain</listEntry>
-            <listEntry value="2">@Strings.FieldWind</listEntry>
-            <listEntry value="3">@Strings.FieldMoon</listEntry>
-            <listEntry value="4">@Strings.FieldBattery</listEntry>
-            <listEntry value="5">@Strings.FieldAlt</listEntry>
-            <listEntry value="6">@Strings.FieldAzimuth</listEntry>
-            <listEntry value="7">@Strings.FieldCardinal</listEntry>
-        </settingConfig>
-    </setting>
-    <setting propertyKey="@Properties.NavyBubble2" title="@Strings.NavyBubble2Title">
-        <settingConfig type="list">
-            <listEntry value="0">@Strings.FieldTemp</listEntry>
-            <listEntry value="1">@Strings.FieldRain</listEntry>
-            <listEntry value="2">@Strings.FieldWind</listEntry>
-            <listEntry value="3">@Strings.FieldMoon</listEntry>
-            <listEntry value="4">@Strings.FieldBattery</listEntry>
-            <listEntry value="5">@Strings.FieldAlt</listEntry>
-            <listEntry value="6">@Strings.FieldAzimuth</listEntry>
-            <listEntry value="7">@Strings.FieldCardinal</listEntry>
-        </settingConfig>
-    </setting>
     <setting propertyKey="@Properties.ZuluBubble1" title="@Strings.ZuluBubble1Title">
         <settingConfig type="list">
             <listEntry value="0">@Strings.FieldTemp</listEntry>

@@ -4,9 +4,8 @@ Tudo o que o mostrador desenha, exceto os ponteiros, vem de fontes de píxeis:
   f9, f13, f17   texto (DejaVu Sans Condensed Bold, limiar fixo, sem cinzentos)
   f28            HHMM + fuso do Zulu; altura e período do Surf
   f22            hora do Surf e xadrez do gráfico da maré
-  f19            HHMMZ do Navy
-  f17c, f19c, f46  dia do DTG (Surf, Navy e Zulu), já em xadrez ("cinzento"), nas duas paridades
-  icons          setas de vento, fases da lua, triângulos, serra, bússola
+  f46            dia do DTG do Zulu, já em xadrez ("cinzento"), nas duas paridades
+  icons          setas de vento, fases da lua, triângulos, passos, serra, bússola
   ring           anel das marcas dos mostradores analógicos, em 4 mosaicos de 88 px
 
 Uso:  python tools/gen_assets.py     (a partir da pasta do projeto)
@@ -27,7 +26,9 @@ THRESHOLD = 110  # 1 bit: o ecrã MIP só tem preto e branco
 
 UPPER = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 DIGITS = "0123456789"
-TEXT = DIGITS + UPPER + "abcdefghijklmnopqrstuvwxyz" + " .:%-/!?"
+# Acentos do português e do espanhol: o próximo evento do calendário vem como o utilizador o escreveu.
+ACCENTS = "ÁÀÂÃÉÊÍÓÔÕÚÇÑáàâãéêíóôõúçñ"
+TEXT = DIGITS + UPPER + "abcdefghijklmnopqrstuvwxyz" + " .:%-/!?" + ACCENTS
 
 
 def art(*rows):
@@ -96,6 +97,20 @@ ARROW_N = art(
     "...###...",
     "...###...",
     "...###...")
+# Passos do Navy: duas pegadas desencontradas (sola e calcanhar).
+STEPS = art(
+    ".###.........",
+    "#####........",
+    "#####....###.",
+    "#####...#####",
+    ".####...#####",
+    ".###....#####",
+    ".........####",
+    ".###.....###.",
+    ".###.........",
+    ".###.....###.",
+    ".........###.",
+    ".........###.")
 TRI_UP = art("...#...", "...#...", "..###..", "..###..", ".#####.", ".#####.", "#######")
 # Serra com sol do Zulu, por cima da assinatura: cristas irregulares,
 # sulcos de sombra nas encostas e base recortada.
@@ -167,6 +182,7 @@ def icon_font():
         g.append((ord("M") + i, moon(i), 0, 0, 14))
     g.append((ord("^"), TRI_UP, 0, 0, 8))
     g.append((ord("v"), TRI_UP[::-1], 0, 0, 8))
+    g.append((ord("p"), STEPS, 0, 0, 15))
     g.append((ord("m"), MOUNTAINS, 0, 0, MOUNTAINS.shape[1]))
     compass = np.zeros((62, 62), bool)
     for x, y in COMPASS:
@@ -245,9 +261,7 @@ if __name__ == "__main__":
     yy, xx = np.mgrid[0:18, 0:145]
     glyphs.append((ord("#"), ((xx + 16 + yy + 109) % 2) == 0, 0, 0, 145))
     write_font(name, lh, base, glyphs)
-    write_font(*text_font("f19", 19, DIGITS + "Z"))  # DTG do Navy, entre o 9 e o 3
-    for name, size in (("f17c", 17), ("f19c", 19), ("f46", 46)):  # dias do DTG em xadrez
-        name, lh, base, glyphs = text_font(name, size, DIGITS)
-        write_font(name, lh, base, checker(glyphs))
+    name, lh, base, glyphs = text_font("f46", 46, DIGITS)  # dia do DTG do Zulu, em xadrez
+    write_font(name, lh, base, checker(glyphs))
     write_font(*icon_font())
     write_font(*ring_font())

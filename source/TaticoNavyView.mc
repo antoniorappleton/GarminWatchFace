@@ -1,5 +1,7 @@
 import Toybox.Activity;
+import Toybox.ActivityMonitor;
 import Toybox.Application;
+import Toybox.Complications;
 import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.Math;
@@ -14,7 +16,8 @@ import Toybox.Weather;
 // Tático Navy — mostradores táticos para o Instinct 3 Solar (176 x 176 px, 1 bit).
 //
 // Três estilos, escolhidos nas definições:
-//   0 Navy  analógico, claro ou escuro
+//   0 Navy  analógico, claro ou escuro: data, próximo evento e passos ao centro,
+//           nascer e pôr do sol na subjanela
 //   1 Zulu  digital, claro ou escuro
 //   2 Surf  digital, claro ou escuro: ondulação, gráfico da maré, água,
 //           pôr do sol e vento na subjanela
@@ -27,7 +30,8 @@ import Toybox.Weather;
 // Campos (ids usados em value() e nas definições):
 //   0 altitude  1 pressão  2 temperatura  3 chuva  4 vento
 //   5 nascer do sol  6 pôr do sol  7 lua  8 azimute  9 vazio
-//   10 coordenadas  13 rumo cardinal  14 dia UTC  15 HHMMZ  16 bateria
+//   10 coordenadas  13 rumo cardinal  14 dia UTC  15 HHMMZ  18 bateria
+//   25 próximo evento  26 passos  27 data ("SEG 16 NOV")
 class TaticoNavyView extends WatchUi.WatchFace {
 
     private var _style = 0;
@@ -54,8 +58,7 @@ class TaticoNavyView extends WatchUi.WatchFace {
     private var _f17 = null;
     private var _icons = null;
     private var _ring = null;   // só nos estilos analógicos
-    private var _f17c = null;   // só nos analógicos: dia do DTG em xadrez
-    private var _f28 = null;    // HHMMZ: 28 px no Zulu, 19 px no Navy; ondulação no Surf
+    private var _f28 = null;    // HHMMZ do Zulu; ondulação no Surf
     private var _f46 = null;
     private var _f22 = null;    // só no Surf: hora e xadrez da maré
 
@@ -133,8 +136,9 @@ class TaticoNavyView extends WatchUi.WatchFace {
         _pressureUnit = setting("PressureUnit", 1);
         _speedUnit = setting("SpeedUnit", 1);
         var bubbleFields = [2, 3, 4, 7, 18, 0, 8, 13];
-        var bubbleA = setting(["NavyBubble1", "ZuluBubble1", "SurfBubble1"][_style], 7);
-        var bubbleB = setting(["NavyBubble2", "ZuluBubble2", "SurfBubble2"][_style], 7);
+        // O Navy tem a subjanela fixa (nascer e pôr do sol).
+        var bubbleA = setting(_style == 2 ? "SurfBubble1" : "ZuluBubble1", 7);
+        var bubbleB = setting(_style == 2 ? "SurfBubble2" : "ZuluBubble2", 7);
         _bubbleA = bubbleFields[bubbleA];
         _bubbleB = bubbleFields[bubbleB];
         _fieldA = setting(_style == 2 ? "SurfLine1" : "ZuluField1", 9);
@@ -144,7 +148,6 @@ class TaticoNavyView extends WatchUi.WatchFace {
         reloadSurf();
 
         _ring = null;
-        _f17c = null;
         _f28 = null;
         _f46 = null;
         _f22 = null;
@@ -162,8 +165,6 @@ class TaticoNavyView extends WatchUi.WatchFace {
             return;
         }
         _ring = WatchUi.loadResource(Rez.Fonts.Ring);
-        _f28 = WatchUi.loadResource(Rez.Fonts.F19);    // DTG do Navy, entre o 9 e o 3
-        _f17c = WatchUi.loadResource(Rez.Fonts.F19c);  // dia do DTG em xadrez, em 19 px
     }
 
     // Desenha sempre o ecrã inteiro (evita artefactos na subjanela).
@@ -181,13 +182,11 @@ class TaticoNavyView extends WatchUi.WatchFace {
         if (_style == 2) {
             drawSurf(dc);
             drawSurfSubscreen(dc);
-        } else {
-            if (_style == 1) {
-                drawZulu(dc);
-            } else {
-                drawAnalog(dc);
-            }
+        } else if (_style == 1) {
+            drawZulu(dc);
             drawSubscreen(dc);
+        } else {
+            drawAnalog(dc);  // inclui a subjanela
         }
         _cond = null;
         _info = null;
@@ -205,13 +204,33 @@ class TaticoNavyView extends WatchUi.WatchFace {
             min = demoValue(17, _style, _dark);
         }
 
-        // Anel das marcas (4 mosaicos); as marcas junto à subjanela não se desenham.
+        // Subjanela em contorno (fundo do mostrador, aro de 2 px); o anel passa por cima do aro.
+        var scx = _sx + 31;
+        var scy = _sy + 31;
+        dc.setColor(_fg, _fg);
+        dc.fillCircle(scx, scy, 31);
+        dc.setColor(_bg, _bg);
+        dc.fillCircle(scx, scy, 29);
+
+        // Anel das marcas (4 mosaicos); dentro da subjanela só fica junto ao aro.
         dc.setColor(_fg, Graphics.COLOR_TRANSPARENT);
         for (var i = 0; i < 4; i++) {
             text(dc, 88 * (i % 2), 88 * (i / 2), _ring, i.toString());
         }
         dc.setColor(_bg, _bg);
-        dc.fillRectangle(_sx - 6, 0, 182 - _sx, _sy + 68);
+        dc.fillCircle(scx, scy, 25);
+        dc.setColor(_fg, Graphics.COLOR_TRANSPARENT);
+
+        // Subjanela: nascer e pôr do sol, com o triângulo de cada um. Fica por baixo
+        // dos ponteiros: entre os minutos 2 e 15 o dos minutos passa por cima dela.
+        for (var i = 0; i < 2; i++) {
+            var sun = value(5 + i);
+            var w = 9 + dc.getTextWidthInPixels(sun, _f13);
+            var x = (2 * scx + 1 - w) / 2;
+            var y = scy - 13 + 15 * i;
+            text(dc, x, y + 4, _icons, i == 0 ? "^" : "v");
+            text(dc, x + 9, y, _f13, sun);
+        }
 
         // Sem ponteiros nem eixo ao centro: só os dois triângulos no anel.
         drawPeripheralHand(dc, (hour % 12 + min / 60.0) * 30, _hourTri);
@@ -225,12 +244,8 @@ class TaticoNavyView extends WatchUi.WatchFace {
             var cx = _numerals[k];
             var label = ((hour >= 12 && i != 12) ? i + 12 : i).toString();
             if (i == 12) {
-                // Círculo das 12h, por cima da marca grossa do anel (sem traço):
-                // sem ambiguidade com os dois triângulos móveis.
-                dc.setColor(_bg, _bg);
-                dc.fillRectangle(83, 0, 11, 16);
-                dc.setColor(_fg, Graphics.COLOR_TRANSPARENT);
-                dc.fillCircle(88, 9, 6);
+                // Círculo das 12h logo abaixo da marca grossa do anel.
+                dc.fillCircle(88, 21, 5);
                 continue;
             }
             if (!cardinal) {
@@ -245,35 +260,25 @@ class TaticoNavyView extends WatchUi.WatchFace {
             centered(dc, cx, _numerals[k + 1], cardinal ? _f17 : _f9, label);
         }
         if (_showSignature) {
-            text(dc, 67, 20, _f9, "appleton");
+            outlined(dc, (177 - dc.getTextWidthInPixels("appleton", _f9)) / 2, 31, _f9, "appleton");
         }
-        if (_showDTG) {
-            // DTG (19 px) na linha do 9 e do 3, com a mesma linha de base; o dia em xadrez, como no Zulu.
-            var day = value(14);
-            var time = value(15);
-            var y = 76;
-            var dayW = dc.getTextWidthInPixels(day, _f28);
-            var gap = 6;
-            var navyLeft = (177 - dayW - gap - dc.getTextWidthInPixels(time, _f28)) / 2;
-            dc.setColor(_bg, Graphics.COLOR_TRANSPARENT);
-            for (var i = 0; i < 9; i++) {
-                text(dc, navyLeft + i % 3 - 1, y + i / 3 - 1, _f28, day);
-            }
-            dc.setColor(_fg, Graphics.COLOR_TRANSPARENT);
-            for (var i = 0; i < 2; i++) {
-                var x = navyLeft + 12 * i;
-                var digit = day.substring(i, i + 1);
-                if ((x + y) % 2 == 1) {
-                    digit = ((digit.toNumber() + 97).toChar()).toString();
-                }
-                text(dc, x, y, _f17c, digit);
-            }
-            outlined(dc, navyLeft + dayW + gap, y, _f28, time);
+
+        // Centro: data, próximo evento do calendário e passos, entre dois traços.
+        var date = value(27);
+        outlined(dc, (177 - dc.getTextWidthInPixels(date, _f13)) / 2, 63, _f13, date);  // livre da subjanela
+        dc.fillRectangle(41, 81, 95, 1);
+        var event = value(25);
+        // Até 101 px (livre do 21 e do 15 da tarde) em 13 px; senão 9 px, cortado se ainda não couber.
+        var font = dc.getTextWidthInPixels(event, _f13) <= 101 ? _f13 : _f9;
+        while (event.length() > 1 && dc.getTextWidthInPixels(event, font) > 101) {
+            event = event.substring(0, event.length() - 1);
         }
-        var line = dataLine();
-        if (line.length() > 0) {
-            outlined(dc, (177 - dc.getTextWidthInPixels(line, _f9)) / 2, 98, _f9, line);  // logo por baixo do DTG
-        }
+        outlined(dc, (177 - dc.getTextWidthInPixels(event, font)) / 2, font == _f13 ? 89 : 92, font, event);
+        dc.fillRectangle(41, 110, 95, 1);
+        var steps = value(26);
+        var left = (177 - 15 - dc.getTextWidthInPixels(steps, _f13)) / 2;
+        text(dc, left, 123, _icons, "p");
+        outlined(dc, left + 15, 121, _f13, steps);
     }
 
     // Ponteiro periférico do Navy: triângulo com contorno na cor do fundo.
@@ -605,20 +610,26 @@ class TaticoNavyView extends WatchUi.WatchFace {
         if (demo != null) {
             return demo;
         }
-        var pos = surfPosition();
+        var v = sunString(false, surfPosition());
+        return v.equals("--:--") ? "--" : v;
+    }
+
+    // Nascer ou pôr do sol de hoje na posição dada, em hora local ("HH:MM"):
+    // Weather.getSunrise/getSunset e, se não derem resposta, a equação do sol.
+    private function sunString(rise, pos) as String {
         if (pos == null) {
-            return "--";
+            return "--:--";
         }
         if (Weather has :getSunset) {
-            var m = Weather.getSunset(new Position.Location({:latitude => pos[0],
-                :longitude => pos[1], :format => :degrees}), Time.now());
+            var where = new Position.Location({:latitude => pos[0], :longitude => pos[1],
+                :format => :degrees});
+            var m = rise ? Weather.getSunrise(where, Time.now()) : Weather.getSunset(where, Time.now());
             if (m != null) {
                 var t = Gregorian.info(m, Time.FORMAT_SHORT);
                 return t.hour.format("%02d") + ":" + t.min.format("%02d");
             }
         }
-        var v = sunTime(false, pos);
-        return v.equals("--:--") ? "--" : v;
+        return sunTime(rise, pos);
     }
 
     // Posição da praia: SpotLat/SpotLon das definições; se vazias, a última conhecida.
@@ -793,10 +804,6 @@ class TaticoNavyView extends WatchUi.WatchFace {
         return (id == 2 || id == 8) ? v + "°" : v;
     }
 
-    private function dataLine() as String {
-        return _showCoordinates ? value(10) : "";
-    }
-
     // Texto de um dado. Os ids 10 e 13–16 são dados compostos do mostrador.
     private function value(id) {
         var demo = demoValue(id, _style, _dark);
@@ -849,7 +856,7 @@ class TaticoNavyView extends WatchUi.WatchFace {
             }
             return _speedUnit == 1 ? "--km/h" : "--KT";
         } else if (id == 5 || id == 6) {
-            return sunTime(id == 5, location());
+            return sunString(id == 5, location());
         } else if (id == 7 || id == 12) {
             // Idade da lua desde a lua nova de 6 de janeiro de 2000 (mês sinódico em segundos).
             var p = (Time.now().value() - 947182440) / 2551442.9;
@@ -890,6 +897,20 @@ class TaticoNavyView extends WatchUi.WatchFace {
             return utc.hour.format("%02d") + utc.min.format("%02d") + "Z";
         } else if (id == 18) {
             return System.getSystemStats().battery.format("%d") + "%";
+        } else if (id == 25) {
+            return nextEvent();
+        } else if (id == 26) {
+            var info = ActivityMonitor.getInfo();
+            if (info != null && info.steps != null) {
+                // Milhares separados por espaço: "8 432".
+                var n = info.steps;
+                return n >= 1000 ? (n / 1000).toString() + " " + (n % 1000).format("%03d") : n.toString();
+            }
+        } else if (id == 27) {
+            var t = Gregorian.info(Time.now(), Time.FORMAT_SHORT);
+            return ["DOM", "SEG", "TER", "QUA", "QUI", "SEX", "SAB"][t.day_of_week - 1]
+                + " " + t.day.toString() + " "
+                + ["JAN", "FEV", "MAR", "ABR", "MAI", "JUN", "JUL", "AGO", "SET", "OUT", "NOV", "DEZ"][t.month - 1];
         } else {
             return "";
         }
@@ -897,6 +918,30 @@ class TaticoNavyView extends WatchUi.WatchFace {
     }
 
     // ---------- Dados ----------
+
+    // Próximo evento do calendário (complicação do sistema, API 4.2): o relógio
+    // dá a hora e, quando a tem, o título. "SEM EVENTOS" se não houver nenhum.
+    private function nextEvent() as String {
+        var out = null;
+        if (Toybox has :Complications) {
+            try {
+                var c = Complications.getComplication(
+                    new Complications.Id(Complications.COMPLICATION_TYPE_CALENDAR_EVENTS));
+                if (c != null && c.value != null) {
+                    out = c.value.toString();
+                    // Se o rótulo for só o nome da complicação ("CALENDAR"...), não se mostra.
+                    var title = c.longLabel;
+                    if (title instanceof String && title.length() > 0 && out.find(title) == null
+                            && !(title.length() >= 4 && title.toUpper().substring(0, 4).equals("CALE"))) {
+                        out = out + " " + title;
+                    }
+                }
+            } catch (e) {
+                out = null;
+            }
+        }
+        return out == null || out.length() == 0 ? "SEM EVENTOS" : out.toUpper();
+    }
 
     private function round(x) as Number {
         return Math.round(x).toNumber();

@@ -280,12 +280,13 @@ function surfStore(data) as Void {
     surfSchedule();
 }
 
-// Evento em segundo plano: só com chave; de 5 em 5 min até haver marés e mar, depois de hora a hora.
+// Evento em segundo plano: só no estilo Surf e com chave; de 5 em 5 min até haver
+// marés e mar, depois de hora a hora (os pedidos ficam sempre dentro de SG_MAX_PER_DAY).
 function surfSchedule() as Void {
     if (!(Toybox has :Background)) {
         return;
     }
-    if (surfKey() == null) {
+    if (surfKey() == null || Application.Properties.getValue("Style") != 2) {
         Background.deleteTemporalEvent();
         return;
     }

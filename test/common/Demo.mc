@@ -25,6 +25,12 @@ function demoValue(id, style, dark) {
         return {"t" => now - 1800, "h" => 1.8, "p" => 12, "d" => 315, "w" => 17.2};
     } else if (id == 23) {
         return 315;  // vento de noroeste
+    } else if (id == 25) {
+        return "14:30 REUNIÃO";
+    } else if (id == 26) {
+        return "8 432";
+    } else if (id == 27) {
+        return "SEG 16 NOV";
     } else if (id > 18) {
         return null;
     }
@@ -42,19 +48,13 @@ function demoValue(id, style, dark) {
         }
         return "1633Z";
     } else if (id == 16) {
-        if (navyMorning) {
-            return 2;
-        }
-        if (navyEvening) {
-            return 19;
+        if (style == 0) {
+            return 10;  // Navy: 10:07, como na folha
         }
         return 16;
     } else if (id == 17) {
-        if (navyMorning) {
-            return 40;
-        }
-        if (navyEvening) {
-            return 50;
+        if (style == 0) {
+            return 7;
         }
         return 33;
     } else if (id == 18) {

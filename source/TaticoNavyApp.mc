@@ -94,8 +94,6 @@ function settingDefs() {
             [Rez.Strings.UnitHpa, Rez.Strings.UnitInHg], false],
         ["SpeedUnit", Rez.Strings.SpeedUnitTitle,
             [Rez.Strings.UnitKnots, Rez.Strings.UnitKmh], false],
-        ["NavyBubble1", Rez.Strings.NavyBubble1Title, bubbleFields, false],
-        ["NavyBubble2", Rez.Strings.NavyBubble2Title, bubbleFields, false],
         ["ZuluBubble1", Rez.Strings.ZuluBubble1Title, bubbleFields, false],
         ["ZuluBubble2", Rez.Strings.ZuluBubble2Title, bubbleFields, false],
         ["SurfBubble1", Rez.Strings.SurfBubble1Title, bubbleFields, false],

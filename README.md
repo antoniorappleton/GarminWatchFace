@@ -9,9 +9,11 @@ por `tools/gen_assets.py`.
 - **Navy** — analógico, tema claro, escuro ou automático, sem ponteiros nem
   eixo ao centro: dois triângulos periféricos (maior para os minutos, menor
   para as horas) deslizam ao longo do anel das marcas, círculo nas 12h, horas
-  12/24 nas 3, 6 e 9 e azimute em graus nas restantes posições. O tema
-  automático troca às 06:00 e às 18:00 (hora local) e pode ser claro de dia e
-  escuro de noite, ou o inverso.
+  12/24 nas 3, 6 e 9 e azimute em graus nas restantes posições. Ao centro:
+  data, próximo evento do calendário (hora e título, como o relógio os dá;
+  `SEM EVENTOS` se não houver) e passos do dia. A janela superior mostra o
+  nascer e o pôr do sol. O tema automático troca às 06:00 e às 18:00 (hora
+  local) e pode ser claro de dia e escuro de noite, ou o inverso.
 - **Surf** — digital, tema claro, escuro ou automático, dedicado às condições
   de surf: hora e data, ondulação (seta, altura e período), gráfico da maré
   de 12 h com as duas próximas marés, temperatura da água, pôr do sol e vento
@@ -19,8 +21,8 @@ por `tools/gen_assets.py`.
 - **Zulu** — digital, tema claro, escuro ou automático, com campos de altitude
   e pressão, DTG em UTC, janela de azimute e serra por cima da assinatura.
 
-Navy e Zulu permitem escolher os dados da janela superior. Também é
-possível ocultar o DTG, as coordenadas e a assinatura. O formato das
+Zulu e Surf permitem escolher os dados da janela superior. Também é
+possível ocultar a assinatura e, no Zulu, o DTG e as coordenadas. O formato das
 coordenadas pode ser graus/minutos inteiros (`N38 43`) ou minutos decimais
 (`N3843.5`). As unidades de temperatura, altitude, pressão e velocidade são
 configuráveis.
@@ -39,8 +41,11 @@ Ondulação, marés e temperatura da água vêm da [Stormglass](https://stormgla
 - **Surf: chave da Stormglass** — a chave pessoal (plano gratuito: 10 pedidos
   por dia). Sem chave não se faz nenhum pedido e aparece `KEY?` no lugar das
   próximas marés.
-- **Surf: latitude/longitude da praia** — posição fixa em graus decimais
-  (`38.68` e `-9.34`; aceita vírgula). Vazias, usa a última posição conhecida.
+- **Surf: latitude/longitude da praia** — opcionais: posição fixa em graus
+  decimais (`38.68` e `-9.34`; aceita vírgula). Vazias, usa a última posição
+  conhecida do relógio. Basta, portanto, a chave.
+
+Os pedidos só se fazem com o estilo Surf escolhido.
 
 Um serviço em segundo plano (`source/SurfService.mc`) faz no máximo um pedido
 por hora (de 5 em 5 minutos até chegarem os primeiros dados) e no máximo 8 por
@@ -76,8 +81,8 @@ Para abrir qualquer variante de referência no simulador:
 .\tools\run_design_simulator.ps1 -DeveloperKey "C:\caminho\para\developer_key" -Variant SurfLight
 ```
 
-Estas builds usam dados fixos; Navy claro mostra 02:40, Navy escuro 19:50
-(horas e minutos bem separados, para rever os dois triângulos periféricos), e
+Estas builds usam dados fixos; Navy (claro e escuro) mostra 10:07 de segunda,
+16 de novembro, com reunião às 14:30, 8 432 passos e sol das 07:24 às 17:28, e
 Surf (escuro e claro) mostra segunda, 16 de novembro, às 16:33, com ondulação
 de 1.8 m a 12 s, baixa-mar às 20:45 e preia-mar às 02:57. Zulu também está
 disponível nos dois temas:
