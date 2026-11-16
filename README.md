@@ -67,6 +67,13 @@ python tools\gen_assets.py
 O gerador requer Pillow e NumPy. A fonte DejaVu Sans Condensed Bold incluída em
 `tools` é usada apenas para produzir os glifos bitmap.
 
+## Loja Connect IQ
+
+`store/` tem as imagens da loja: ícone de 500 × 500 (`icon-500.png`), destaque
+de 1440 × 720 (`hero-1440x720.jpg`) e um ecrã de 500 × 500 por variante. São
+geradas por `tools/store_images.py` a partir de capturas do simulador das
+variantes de demonstração.
+
 ## Compilação
 
 Abra o projeto no VS Code com a extensão Monkey C e escolha
