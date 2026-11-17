@@ -101,8 +101,8 @@ Os pedidos só se fazem com o estilo Surf escolhido.
 
 Um serviço em segundo plano (`source/SurfService.mc`) faz no máximo um pedido
 por hora (de 5 em 5 minutos até chegarem os primeiros dados) e no máximo 8 por
-24 horas: marés uma vez por dia (de -12 h a +48 h, alturas relativas ao LAT,
-próximo do zero hidrográfico das tabelas portuguesas) e o mar de 4 em 4 horas
+24 horas: marés uma vez por dia (de -12 h a +48 h, alturas relativas ao MLLW,
+o datum da API mais próximo do zero hidrográfico das tabelas portuguesas) e o mar de 4 em 4 horas
 (fonte `sg`). A Stormglass conta pedidos, não parâmetros: cada pedido do mar
 traz, num só pedido, a previsão hora a hora das 12 h seguintes de ondulação
 principal, temperatura da água e do ar, vento e rajada, e o mostrador mostra

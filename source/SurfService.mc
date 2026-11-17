@@ -13,7 +13,7 @@ import Toybox.Time.Gregorian;
 // um dicionário pequeno por Background.exit(). A app grava-o com surfStore().
 //
 // Application.Storage:
-//   sgTides  {"t" pedido, "l" [lat, lon], "x" [[instante, altura m, 1 preia / 0 baixa], ...]}
+//   sgTides  {"t" pedido, "d" 1 (MLLW), "l" [lat, lon], "x" [[instante, altura m, 1 preia / 0 baixa], ...]}
 //   sgSea    {"r" pedido, "t" instante da 1.ª hora, "l" [lat, lon], "x" [[hora a hora:
 //            ondulação m, período s, origem °, água °C, vento m/s, origem do vento °,
 //            rajada m/s, ar °C], ...]} (valores em falta = null)
@@ -105,10 +105,10 @@ class SurfService extends System.ServiceDelegate {
         if (_kind == 1) {
             Application.Storage.setValue("sgTry", now);
             var small = Application.Storage.getValue("sgSmall") == true;
-            // Alturas relativas ao LAT, o nível mais próximo do zero hidrográfico
-            // das tabelas de marés portuguesas.
+            // Alturas relativas ao MLLW: a API só aceita MLLW ou MSL (por omissão),
+            // e o MLLW é o mais próximo do zero hidrográfico das tabelas portuguesas.
             Communications.makeWebRequest("https://api.stormglass.io/v2/tide/extremes/point",
-                {"lat" => _pos[0], "lng" => _pos[1], "datum" => "LAT",
+                {"lat" => _pos[0], "lng" => _pos[1], "datum" => "MLLW",
                  "start" => now - (small ? 21600 : 43200), "end" => now + (small ? 86400 : 172800)},
                 options, method(:onTides));
         } else {
@@ -137,7 +137,8 @@ class SurfService extends System.ServiceDelegate {
         }
         var tides = Application.Storage.getValue("sgTides");
         var tried = Application.Storage.getValue("sgTry");
-        var needTides = !(tides instanceof Dictionary) || now - tides["t"] > SG_TIDES_MAX_AGE
+        // "d" 1 = alturas em MLLW (as gravadas antes disso pediram-se com um datum inválido).
+        var needTides = !(tides instanceof Dictionary) || tides["d"] != 1 || now - tides["t"] > SG_TIDES_MAX_AGE
             || surfMoved(tides["l"], _pos) || futureCount(tides["x"], now) < 2;
         if (needTides && (!(tried instanceof Number) || now - tried >= 10800)) {
             return 1;
@@ -277,7 +278,7 @@ function surfStore(data) as Void {
         var now = Time.now().value();
         var kind = data["k"];
         if (kind == 1) {
-            Application.Storage.setValue("sgTides", {"t" => now, "l" => data["l"], "x" => data["x"]});
+            Application.Storage.setValue("sgTides", {"t" => now, "d" => 1, "l" => data["l"], "x" => data["x"]});
             Application.Storage.deleteValue("sgErr");
             Application.Storage.deleteValue("sgNet");
         } else if (kind == 2) {
