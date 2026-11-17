@@ -36,10 +36,17 @@ class TaticoNavyApp extends Application.AppBase {
 
     // Menu de definições no próprio relógio (personalizar mostrador).
     // Cada linha mostra a opção atual; selecionar passa à opção seguinte.
+    // Só aparecem as definições que mudam alguma coisa no mostrador ativo
+    // (a lista refaz-se ao voltar a abrir o menu depois de trocar de mostrador).
     function getSettingsView() {
         var menu = new WatchUi.Menu2({:title => Rez.Strings.AppName});
         var defs = settingDefs();
+        var style = Application.Properties.getValue("Style");
+        var bit = 1 << ((style instanceof Number && style >= 0 && style <= 2) ? style : 0);
         for (var i = 0; i < defs.size(); i++) {
+            if ((defs[i][4] & bit) == 0) {
+                continue;
+            }
             var options = defs[i][2];
             if (defs[i][3]) {
                 var enabled = Application.Properties.getValue(defs[i][0]) == true;
@@ -67,11 +74,18 @@ class TaticoNavyApp extends Application.AppBase {
     }
 }
 
-// Definições com lista de opções: [chave, título, nomes das opções].
+// Definições do menu do relógio: [chave, título, nomes das opções, interruptor,
+// mostradores onde contam (1 Navy, 2 Zulu, 4 Surf)]. A chave e a praia do
+// Surf são texto: só na app Connect IQ do telemóvel.
 function settingDefs() {
     var themes = [Rez.Strings.ThemeAuto, Rez.Strings.ThemeLight, Rez.Strings.ThemeDark,
         Rez.Strings.ThemeAutoInverted];
     var coordinateFormats = [Rez.Strings.CoordDegreesMinutes, Rez.Strings.CoordDecimalMinutes];
+    var navyFields = [Rez.Strings.FieldCalendar, Rez.Strings.FieldSteps, Rez.Strings.FieldBattery,
+        Rez.Strings.FieldTemp, Rez.Strings.FieldRain, Rez.Strings.FieldWind, Rez.Strings.FieldAlt,
+        Rez.Strings.FieldPressure, Rez.Strings.FieldSunrise, Rez.Strings.FieldSunset,
+        Rez.Strings.FieldMoon, Rez.Strings.FieldAzimuth, Rez.Strings.FieldCoordinates,
+        Rez.Strings.None];
     var bubbleFields = [Rez.Strings.FieldTemp, Rez.Strings.FieldRain, Rez.Strings.FieldWind,
         Rez.Strings.FieldMoon, Rez.Strings.FieldBattery, Rez.Strings.FieldAlt,
         Rez.Strings.FieldAzimuth, Rez.Strings.FieldCardinal];
@@ -80,24 +94,26 @@ function settingDefs() {
         Rez.Strings.FieldSunset, Rez.Strings.FieldMoon, Rez.Strings.FieldAzimuth, Rez.Strings.None];
     return [
         ["Style", Rez.Strings.StyleTitle, [Rez.Strings.StyleNavy, Rez.Strings.StyleZulu,
-            Rez.Strings.StyleSurf], false],
-        ["Theme", Rez.Strings.ThemeTitle, themes, false],
-        ["ShowDTG", Rez.Strings.ShowDTGTitle, [], true],
-        ["ShowCoordinates", Rez.Strings.ShowCoordinatesTitle, [], true],
-        ["CoordFormat", Rez.Strings.CoordFormatTitle, coordinateFormats, false],
-        ["ShowSignature", Rez.Strings.ShowSignatureTitle, [], true],
+            Rez.Strings.StyleSurf], false, 7],
+        ["Theme", Rez.Strings.ThemeTitle, themes, false, 7],
+        ["ShowSignature", Rez.Strings.ShowSignatureTitle, [], true, 7],
+        ["NavyField1", Rez.Strings.NavyField1Title, navyFields, false, 1],
+        ["NavyField2", Rez.Strings.NavyField2Title, navyFields, false, 1],
+        ["ZuluBubble1", Rez.Strings.ZuluBubble1Title, bubbleFields, false, 2],
+        ["ZuluBubble2", Rez.Strings.ZuluBubble2Title, bubbleFields, false, 2],
+        ["ZuluField1", Rez.Strings.ZuluField1Title, fields, false, 2],
+        ["ZuluField2", Rez.Strings.ZuluField2Title, fields, false, 2],
+        ["ShowDTG", Rez.Strings.ShowDTGTitle, [], true, 2],
+        ["ShowCoordinates", Rez.Strings.ShowCoordinatesTitle, [], true, 2],
+        ["CoordFormat", Rez.Strings.CoordFormatTitle, coordinateFormats, false, 3],
         ["TemperatureUnit", Rez.Strings.TemperatureUnitTitle,
-            [Rez.Strings.UnitDevice, Rez.Strings.UnitCelsius, Rez.Strings.UnitFahrenheit], false],
+            [Rez.Strings.UnitDevice, Rez.Strings.UnitCelsius, Rez.Strings.UnitFahrenheit], false, 7],
         ["AltitudeUnit", Rez.Strings.AltitudeUnitTitle,
-            [Rez.Strings.UnitDevice, Rez.Strings.UnitMeters, Rez.Strings.UnitFeet], false],
+            [Rez.Strings.UnitDevice, Rez.Strings.UnitMeters, Rez.Strings.UnitFeet], false, 3],
         ["PressureUnit", Rez.Strings.PressureUnitTitle,
-            [Rez.Strings.UnitHpa, Rez.Strings.UnitInHg], false],
+            [Rez.Strings.UnitHpa, Rez.Strings.UnitInHg], false, 3],
         ["SpeedUnit", Rez.Strings.SpeedUnitTitle,
-            [Rez.Strings.UnitKnots, Rez.Strings.UnitKmh], false],
-        ["ZuluBubble1", Rez.Strings.ZuluBubble1Title, bubbleFields, false],
-        ["ZuluBubble2", Rez.Strings.ZuluBubble2Title, bubbleFields, false],
-        ["ZuluField1", Rez.Strings.ZuluField1Title, fields, false],
-        ["ZuluField2", Rez.Strings.ZuluField2Title, fields, false]
+            [Rez.Strings.UnitKnots, Rez.Strings.UnitKmh], false, 7]
     ];
 }
 

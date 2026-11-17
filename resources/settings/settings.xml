@@ -1,4 +1,5 @@
 <settings>
+    <!-- Gerais -->
     <setting propertyKey="@Properties.Style" title="@Strings.StyleTitle">
         <settingConfig type="list">
             <listEntry value="0">@Strings.StyleNavy</listEntry>
@@ -14,47 +15,47 @@
             <listEntry value="3">@Strings.ThemeAutoInverted</listEntry>
         </settingConfig>
     </setting>
-    <setting propertyKey="@Properties.ShowDTG" title="@Strings.ShowDTGTitle">
-        <settingConfig type="boolean"/>
-    </setting>
-    <setting propertyKey="@Properties.ShowCoordinates" title="@Strings.ShowCoordinatesTitle">
-        <settingConfig type="boolean"/>
-    </setting>
-    <setting propertyKey="@Properties.CoordFormat" title="@Strings.CoordFormatTitle">
-        <settingConfig type="list">
-            <listEntry value="0">@Strings.CoordDegreesMinutes</listEntry>
-            <listEntry value="1">@Strings.CoordDecimalMinutes</listEntry>
-        </settingConfig>
-    </setting>
     <setting propertyKey="@Properties.ShowSignature" title="@Strings.ShowSignatureTitle">
         <settingConfig type="boolean"/>
     </setting>
-    <setting propertyKey="@Properties.TemperatureUnit" title="@Strings.TemperatureUnitTitle">
+    <!-- Navy -->
+    <setting propertyKey="@Properties.NavyField1" title="@Strings.NavyField1Title">
         <settingConfig type="list">
-            <listEntry value="0">@Strings.UnitDevice</listEntry>
-            <listEntry value="1">@Strings.UnitCelsius</listEntry>
-            <listEntry value="2">@Strings.UnitFahrenheit</listEntry>
+            <listEntry value="0">@Strings.FieldCalendar</listEntry>
+            <listEntry value="1">@Strings.FieldSteps</listEntry>
+            <listEntry value="2">@Strings.FieldBattery</listEntry>
+            <listEntry value="3">@Strings.FieldTemp</listEntry>
+            <listEntry value="4">@Strings.FieldRain</listEntry>
+            <listEntry value="5">@Strings.FieldWind</listEntry>
+            <listEntry value="6">@Strings.FieldAlt</listEntry>
+            <listEntry value="7">@Strings.FieldPressure</listEntry>
+            <listEntry value="8">@Strings.FieldSunrise</listEntry>
+            <listEntry value="9">@Strings.FieldSunset</listEntry>
+            <listEntry value="10">@Strings.FieldMoon</listEntry>
+            <listEntry value="11">@Strings.FieldAzimuth</listEntry>
+            <listEntry value="12">@Strings.FieldCoordinates</listEntry>
+            <listEntry value="13">@Strings.None</listEntry>
         </settingConfig>
     </setting>
-    <setting propertyKey="@Properties.AltitudeUnit" title="@Strings.AltitudeUnitTitle">
+    <setting propertyKey="@Properties.NavyField2" title="@Strings.NavyField2Title">
         <settingConfig type="list">
-            <listEntry value="0">@Strings.UnitDevice</listEntry>
-            <listEntry value="1">@Strings.UnitMeters</listEntry>
-            <listEntry value="2">@Strings.UnitFeet</listEntry>
+            <listEntry value="0">@Strings.FieldCalendar</listEntry>
+            <listEntry value="1">@Strings.FieldSteps</listEntry>
+            <listEntry value="2">@Strings.FieldBattery</listEntry>
+            <listEntry value="3">@Strings.FieldTemp</listEntry>
+            <listEntry value="4">@Strings.FieldRain</listEntry>
+            <listEntry value="5">@Strings.FieldWind</listEntry>
+            <listEntry value="6">@Strings.FieldAlt</listEntry>
+            <listEntry value="7">@Strings.FieldPressure</listEntry>
+            <listEntry value="8">@Strings.FieldSunrise</listEntry>
+            <listEntry value="9">@Strings.FieldSunset</listEntry>
+            <listEntry value="10">@Strings.FieldMoon</listEntry>
+            <listEntry value="11">@Strings.FieldAzimuth</listEntry>
+            <listEntry value="12">@Strings.FieldCoordinates</listEntry>
+            <listEntry value="13">@Strings.None</listEntry>
         </settingConfig>
     </setting>
-    <setting propertyKey="@Properties.PressureUnit" title="@Strings.PressureUnitTitle">
-        <settingConfig type="list">
-            <listEntry value="0">@Strings.UnitHpa</listEntry>
-            <listEntry value="1">@Strings.UnitInHg</listEntry>
-        </settingConfig>
-    </setting>
-    <setting propertyKey="@Properties.SpeedUnit" title="@Strings.SpeedUnitTitle">
-        <settingConfig type="list">
-            <listEntry value="0">@Strings.UnitKnots</listEntry>
-            <listEntry value="1">@Strings.UnitKmh</listEntry>
-        </settingConfig>
-    </setting>
+    <!-- Zulu -->
     <setting propertyKey="@Properties.ZuluBubble1" title="@Strings.ZuluBubble1Title">
         <settingConfig type="list">
             <listEntry value="0">@Strings.FieldTemp</listEntry>
@@ -107,6 +108,13 @@
             <listEntry value="9">@Strings.None</listEntry>
         </settingConfig>
     </setting>
+    <setting propertyKey="@Properties.ShowDTG" title="@Strings.ShowDTGTitle">
+        <settingConfig type="boolean"/>
+    </setting>
+    <setting propertyKey="@Properties.ShowCoordinates" title="@Strings.ShowCoordinatesTitle">
+        <settingConfig type="boolean"/>
+    </setting>
+    <!-- Surf -->
     <setting propertyKey="@Properties.StormglassKey" title="@Strings.StormglassKeyTitle">
         <settingConfig type="password"/>
     </setting>
@@ -115,5 +123,38 @@
     </setting>
     <setting propertyKey="@Properties.SpotLon" title="@Strings.SpotLonTitle">
         <settingConfig type="alphaNumeric" maxLength="12"/>
+    </setting>
+    <!-- Formatos e unidades (só onde houver o dado) -->
+    <setting propertyKey="@Properties.CoordFormat" title="@Strings.CoordFormatTitle">
+        <settingConfig type="list">
+            <listEntry value="0">@Strings.CoordDegreesMinutes</listEntry>
+            <listEntry value="1">@Strings.CoordDecimalMinutes</listEntry>
+        </settingConfig>
+    </setting>
+    <setting propertyKey="@Properties.TemperatureUnit" title="@Strings.TemperatureUnitTitle">
+        <settingConfig type="list">
+            <listEntry value="0">@Strings.UnitDevice</listEntry>
+            <listEntry value="1">@Strings.UnitCelsius</listEntry>
+            <listEntry value="2">@Strings.UnitFahrenheit</listEntry>
+        </settingConfig>
+    </setting>
+    <setting propertyKey="@Properties.AltitudeUnit" title="@Strings.AltitudeUnitTitle">
+        <settingConfig type="list">
+            <listEntry value="0">@Strings.UnitDevice</listEntry>
+            <listEntry value="1">@Strings.UnitMeters</listEntry>
+            <listEntry value="2">@Strings.UnitFeet</listEntry>
+        </settingConfig>
+    </setting>
+    <setting propertyKey="@Properties.PressureUnit" title="@Strings.PressureUnitTitle">
+        <settingConfig type="list">
+            <listEntry value="0">@Strings.UnitHpa</listEntry>
+            <listEntry value="1">@Strings.UnitInHg</listEntry>
+        </settingConfig>
+    </setting>
+    <setting propertyKey="@Properties.SpeedUnit" title="@Strings.SpeedUnitTitle">
+        <settingConfig type="list">
+            <listEntry value="0">@Strings.UnitKnots</listEntry>
+            <listEntry value="1">@Strings.UnitKmh</listEntry>
+        </settingConfig>
     </setting>
 </settings>

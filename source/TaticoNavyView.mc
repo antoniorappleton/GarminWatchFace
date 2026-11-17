@@ -16,7 +16,8 @@ import Toybox.Weather;
 // Tático Navy — mostradores táticos para o Instinct 3 Solar (176 x 176 px, 1 bit).
 //
 // Três estilos, escolhidos nas definições:
-//   0 Navy  analógico, claro ou escuro: data, próximo evento e passos ao centro;
+//   0 Navy  analógico, claro ou escuro: data e dois campos ao centro
+//           (por omissão, próximo evento e passos);
 //           subjanela sem dados (o anel e os ponteiros continuam por baixo dela)
 //   1 Zulu  digital, claro ou escuro
 //   2 Surf  digital, claro ou escuro: ondulação, gráfico da maré, água,
@@ -52,6 +53,8 @@ class TaticoNavyView extends WatchUi.WatchFace {
     private var _bubbleB = 3;
     private var _fieldA = 0;    // campos do Zulu
     private var _fieldB = 1;
+    private var _navyA = 25;    // campos do Navy: linha do meio e linha de baixo
+    private var _navyB = 26;
 
     private var _f9 = null;
     private var _f13 = null;
@@ -136,7 +139,11 @@ class TaticoNavyView extends WatchUi.WatchFace {
         _pressureUnit = setting("PressureUnit", 1);
         _speedUnit = setting("SpeedUnit", 1);
         var bubbleFields = [2, 3, 4, 7, 18, 0, 8, 13];
-        // Só o Zulu é configurável: o Navy e o Surf têm a subjanela e as linhas fixas.
+        // Navy: as duas linhas por baixo da data; Zulu: janela e dois campos.
+        // O Surf é fixo.
+        var navyFields = [25, 26, 18, 2, 3, 4, 0, 1, 5, 6, 7, 8, 10, 9];
+        _navyA = navyFields[setting("NavyField1", 13)];
+        _navyB = navyFields[setting("NavyField2", 13)];
         _bubbleA = bubbleFields[setting("ZuluBubble1", 7)];
         _bubbleB = bubbleFields[setting("ZuluBubble2", 7)];
         _fieldA = setting("ZuluField1", 9);
@@ -243,22 +250,48 @@ class TaticoNavyView extends WatchUi.WatchFace {
             outlined(dc, (177 - dc.getTextWidthInPixels("appleton", _f9)) / 2, 31, _f9, "appleton");
         }
 
-        // Centro: data, próximo evento do calendário e passos, entre dois traços.
+        // Centro: data e, entre dois traços, os dois campos escolhidos
+        // (por omissão, próximo evento do calendário e passos).
         var date = value(27);
         outlined(dc, (177 - dc.getTextWidthInPixels(date, _f13)) / 2, 63, _f13, date);  // livre da subjanela
         dc.fillRectangle(41, 81, 95, 1);
-        var event = value(25);
-        // Até 101 px (livre do 21 e do 15 da tarde) em 13 px; senão 9 px, cortado se ainda não couber.
-        var font = dc.getTextWidthInPixels(event, _f13) <= 101 ? _f13 : _f9;
-        while (event.length() > 1 && dc.getTextWidthInPixels(event, font) > 101) {
-            event = event.substring(0, event.length() - 1);
-        }
-        outlined(dc, (177 - dc.getTextWidthInPixels(event, font)) / 2, font == _f13 ? 89 : 92, font, event);
+        drawNavyField(dc, 89, 101, _navyA);  // até 101 px: livre do 21 e do 15 da tarde
         dc.fillRectangle(41, 110, 95, 1);
-        var steps = value(26);
-        var left = (177 - 15 - dc.getTextWidthInPixels(steps, _f13)) / 2;
-        text(dc, left, 123, _icons, "p");
-        outlined(dc, left + 15, 121, _f13, steps);
+        drawNavyField(dc, 121, 95, _navyB);  // até 95 px: livre do 120 e do 240
+    }
+
+    // Campo do Navy centrado, com contorno: 13 px, ou 9 px (3 px mais abaixo)
+    // se não couber em maxW; cortado se ainda assim não couber.
+    private function drawNavyField(dc as Dc, y, maxW, id) as Void {
+        if (id == 9) {
+            return;
+        }
+        var str;
+        var icon = null;
+        if (id == 25 || id == 10) {
+            str = value(id);
+        } else if (id == 26) {
+            str = value(26);
+            icon = "p";
+        } else if (id == 4 || id == 7) {
+            str = value(id);
+            icon = id == 4 ? fieldIcon(4) : value(12);
+        } else {
+            str = fieldLabel(id) + " " + fieldText(id);
+        }
+        var iconW = icon == null ? 0 : (icon.toCharArray()[0] >= 'M' ? 15 : 12);
+        var font = dc.getTextWidthInPixels(str, _f13) + iconW <= maxW ? _f13 : _f9;
+        while (str.length() > 1 && dc.getTextWidthInPixels(str, font) + iconW > maxW) {
+            str = str.substring(0, str.length() - 1);
+        }
+        var left = (177 - iconW - dc.getTextWidthInPixels(str, font)) / 2;
+        if (font == _f9) {
+            y += 3;
+        }
+        if (icon != null) {
+            text(dc, left, y + (font == _f13 ? 2 : -1), _icons, icon);
+        }
+        outlined(dc, left + iconW, y, font, str);
     }
 
     // Ponteiro periférico do Navy: losango com contorno na cor do fundo.
@@ -374,7 +407,7 @@ class TaticoNavyView extends WatchUi.WatchFace {
         var date = ["DOM", "SEG", "TER", "QUA", "QUI", "SEX", "SAB"][t.day_of_week - 1]
             + " " + t.day.toString() + " ";
         if (row != null && row[7] != null) {
-            date += " AR " + round(row[7]).toString() + "°";
+            date += " AR " + tempText(row[7]) + "°";
         } else {
             date += ["JAN", "FEV", "MAR", "ABR", "MAI", "JUN", "JUL", "AGO", "SET", "OUT", "NOV", "DEZ"][t.month - 1];
         }
@@ -445,7 +478,7 @@ class TaticoNavyView extends WatchUi.WatchFace {
         }
         var water = "--";
         if (row != null && row[3] != null) {
-            water = round(row[3]).toString() + "°";
+            water = tempText(row[3]) + "°";
         }
         surfText(dc, 59, 143, _f13, water);
 
@@ -899,13 +932,7 @@ class TaticoNavyView extends WatchUi.WatchFace {
             }
         } else if (id == 2) {
             if (c != null && c.temperature != null) {
-                v = c.temperature;  // sempre em graus Celsius
-                var fahrenheit = _temperatureUnit == 2 || (_temperatureUnit == 0
-                    && System.getDeviceSettings().temperatureUnits == System.UNIT_STATUTE);
-                if (fahrenheit) {
-                    v = v * 9.0 / 5 + 32;
-                }
-                return round(v).toString();
+                return tempText(c.temperature);
             }
         } else if (id == 3) {
             if (c != null && c.precipitationChance != null) {
@@ -984,8 +1011,9 @@ class TaticoNavyView extends WatchUi.WatchFace {
 
     // ---------- Dados ----------
 
-    // Próximo evento do calendário (complicação do sistema, API 4.2): o relógio
-    // dá a hora e, quando a tem, o título. "SEM EVENTOS" se não houver nenhum.
+    // Próximo evento do calendário (complicação do sistema, API 4.2). A API só
+    // garante a hora; o título junta-se quando o relógio o dá num dos rótulos
+    // desta ou de outra complicação de calendário. "SEM EVENTOS" se não houver.
     private function nextEvent() as String {
         var out = null;
         if (Toybox has :Complications) {
@@ -994,11 +1022,18 @@ class TaticoNavyView extends WatchUi.WatchFace {
                     new Complications.Id(Complications.COMPLICATION_TYPE_CALENDAR_EVENTS));
                 if (c != null && c.value != null) {
                     out = c.value.toString();
-                    // Se o rótulo for só o nome da complicação ("NEXT EVENT",
-                    // "CALENDAR"...), não se mostra: vai-se direto ao evento.
-                    var title = c.longLabel;
-                    if (title instanceof String && title.length() > 0 && out.find(title) == null
-                            && !genericEventLabel(title.toUpper())) {
+                    var title = eventTitle(c, out);
+                    if (title == null) {
+                        var it = Complications.getComplications();
+                        var other = it.next();
+                        while (other != null && title == null) {
+                            if (other.getType() == Complications.COMPLICATION_TYPE_CALENDAR_EVENTS) {
+                                title = eventTitle(other, out);
+                            }
+                            other = it.next();
+                        }
+                    }
+                    if (title != null) {
                         out = out + " " + title;
                     }
                 }
@@ -1007,6 +1042,20 @@ class TaticoNavyView extends WatchUi.WatchFace {
             }
         }
         return out == null || out.length() == 0 ? "SEM EVENTOS" : out.toUpper();
+    }
+
+    // Título do evento num dos rótulos da complicação, se não for só o nome
+    // da complicação ("NEXT EVENT", "CALENDAR"...) nem já estiver no valor.
+    private function eventTitle(c, shown as String) {
+        var labels = [c.longLabel, c.shortLabel];
+        for (var i = 0; i < labels.size(); i++) {
+            var t = labels[i];
+            if (t instanceof String && t.length() > 0 && shown.find(t) == null
+                    && !genericEventLabel(t.toUpper())) {
+                return t;
+            }
+        }
+        return null;
     }
 
     // Nomes genéricos que o sistema dá à complicação do calendário, em vez do
@@ -1021,13 +1070,21 @@ class TaticoNavyView extends WatchUi.WatchFace {
                 return true;
             }
         }
-        var names = ["EVENT", "EVENTS", "EVENTO", "EVENTOS", "AGENDA"];
+        var names = ["EVENT", "EVENTS", "EVENTO", "EVENTOS", "AGENDA", "CAL", "EVT", "NEXT",
+            "NEXT EVT", "UPCOMING", "TIME"];
         for (var i = 0; i < names.size(); i++) {
             if (label.equals(names[i])) {
                 return true;
             }
         }
         return false;
+    }
+
+    // Temperatura (dada em graus Celsius) na unidade das definições, sem o grau.
+    private function tempText(celsius) as String {
+        var fahrenheit = _temperatureUnit == 2 || (_temperatureUnit == 0
+            && System.getDeviceSettings().temperatureUnits == System.UNIT_STATUTE);
+        return round(fahrenheit ? celsius * 9.0 / 5 + 32 : celsius).toString();
     }
 
     private function round(x) as Number {

@@ -11,9 +11,8 @@ por `tools/gen_assets.py`.
   para as horas) deslizam junto ao anel das marcas e esticam-se para o centro
   sem chegar aos dados, círculo nas 12h, horas
   12/24 nas 3, 6 e 9 e azimute em graus nas restantes posições. Ao centro:
-  data, próximo evento do calendário (hora e título, como o relógio os dá,
-  sem o nome genérico da complicação, p. ex. "Next Event Time"; `SEM EVENTOS`
-  se não houver) e passos do dia. A janela superior fica sem
+  a data e dois campos à escolha, por omissão o próximo evento do calendário
+  e os passos do dia. A janela superior fica sem
   dados: as marcas, o 030 e o 060 e os ponteiros veem-se através dela. O tema automático troca às 06:00 e às 18:00 (hora
   local) e pode ser claro de dia e escuro de noite, ou o inverso.
 - **Surf** — digital, tema claro, escuro ou automático, dedicado às condições
@@ -23,14 +22,62 @@ por `tools/gen_assets.py`.
   do sol e, na janela superior, vento da praia com rajada (ex. `12-18KT`).
   Sem previsão da Stormglass, a janela usa o vento do Garmin Weather. O ecrã é
   fixo: não tem campos configuráveis. Valores em falta aparecem como `--`.
-- **Zulu** — digital, tema claro, escuro ou automático, com campos de altitude
-  e pressão, DTG em UTC, janela de azimute e serra por cima da assinatura.
+- **Zulu** — digital, tema claro, escuro ou automático, com dois campos (por
+  omissão altitude e pressão), DTG em UTC, janela com dois dados e serra por
+  cima da assinatura.
 
-O Zulu permite escolher os dados da janela superior e dos dois campos. Também é
-possível ocultar a assinatura e, no Zulu, o DTG e as coordenadas. O formato das
-coordenadas pode ser graus/minutos inteiros (`N38 43`) ou minutos decimais
-(`N3843.5`). As unidades de temperatura, altitude, pressão e velocidade são
-configuráveis.
+## Personalizar
+
+As definições estão na app Connect IQ do telemóvel (*Os meus dispositivos* →
+Tático Navy → *Definições*) e no próprio relógio (personalizar mostrador). No
+telemóvel aparece a lista completa, agrupada por mostrador; no relógio só
+aparecem as definições que contam no mostrador escolhido (depois de trocar de
+mostrador, volte a abrir o menu). Cada linha do relógio mostra a opção atual;
+carregar passa à seguinte.
+
+**Todos os mostradores**
+
+- **Mostrador** — Navy analógico, Zulu digital ou Surf.
+- **Tema** — automático (claro de dia, escuro de noite), claro, escuro ou
+  automático invertido (escuro de dia). O dia vai das 06:00 às 17:59.
+- **Mostrar assinatura** — o `appleton` (e, no Zulu, a serra).
+- **Unidade: temperatura** — do dispositivo, Celsius ou Fahrenheit. No Surf
+  vale para a água e para o ar.
+- **Unidade: velocidade** — nós ou km/h (vento no Zulu, no Navy e no Surf).
+
+**Navy**
+
+- **Navy: campo do meio** e **Navy: campo de baixo** — as duas linhas por baixo
+  da data. Opções: calendário, passos, bateria, temperatura, chuva, vento,
+  altitude, pressão, nascer do sol, pôr do sol, lua, azimute, coordenadas ou
+  sem dados. Por omissão: calendário e passos. Os campos sem ícone próprio
+  levam a sigla (`TEMP 14°`, `ALT 112m`); um texto comprido passa a letra
+  pequena e, se ainda não couber, é cortado.
+- O campo **calendário** mostra o próximo evento: a hora e, quando o relógio o
+  dá, o título; `SEM EVENTOS` se não houver nenhum. A API do Connect IQ só
+  garante a hora (complicação *Calendar Events*): o título aparece quando o
+  relógio o põe num dos rótulos da complicação, e não aparece no Instinct 3,
+  que só dá o nome genérico ("Next Event Time"), nunca mostrado.
+- **Formato das coordenadas**, **Unidade: altitude** e **Unidade: pressão**
+  contam quando esses dados estão num dos campos.
+
+**Zulu**
+
+- **Zulu: janela, linha 1/2** — dados da janela superior: temperatura, chuva,
+  vento, lua, bateria, altitude, azimute ou rumo cardinal.
+- **Zulu: campo esquerdo/direito** — altitude, pressão, temperatura, chuva,
+  vento, nascer ou pôr do sol, lua, azimute ou sem dados.
+- **Zulu: mostrar DTG UTC** e **Zulu: mostrar coordenadas**.
+- **Formato das coordenadas** — graus e minutos inteiros (`N38 43`) ou minutos
+  decimais (`N3843.5`).
+- **Unidade: altitude** (do dispositivo, metros ou pés) e **Unidade: pressão**
+  (hPa ou inHg).
+
+**Surf**
+
+O ecrã é fixo. Só se configuram a chave da Stormglass e, opcionalmente, a
+posição da praia (só no telemóvel, por serem texto; ver a secção seguinte),
+além do tema, da assinatura e das unidades de temperatura e velocidade.
 
 O mostrador não inicia o GPS. As coordenadas usam, por ordem: a atividade em
 curso, o último ponto GPS do sistema (permissão de posicionamento), a última
