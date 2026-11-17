@@ -7,21 +7,26 @@ por `tools/gen_assets.py`.
 ## Estilos
 
 - **Navy** — analógico, tema claro, escuro ou automático, sem ponteiros nem
-  eixo ao centro: dois triângulos periféricos (maior para os minutos, menor
-  para as horas) deslizam ao longo do anel das marcas, círculo nas 12h, horas
+  eixo ao centro: dois losangos periféricos (maior para os minutos, menor
+  para as horas) deslizam junto ao anel das marcas e esticam-se para o centro
+  sem chegar aos dados, círculo nas 12h, horas
   12/24 nas 3, 6 e 9 e azimute em graus nas restantes posições. Ao centro:
-  data, próximo evento do calendário (hora e título, como o relógio os dá;
-  `SEM EVENTOS` se não houver) e passos do dia. A janela superior fica sem
+  data, próximo evento do calendário (hora e título, como o relógio os dá,
+  sem o nome genérico da complicação, p. ex. "Next Event Time"; `SEM EVENTOS`
+  se não houver) e passos do dia. A janela superior fica sem
   dados: as marcas, o 030 e o 060 e os ponteiros veem-se através dela. O tema automático troca às 06:00 e às 18:00 (hora
   local) e pode ser claro de dia e escuro de noite, ou o inverso.
 - **Surf** — digital, tema claro, escuro ou automático, dedicado às condições
-  de surf: hora e data, ondulação (seta, altura e período), gráfico da maré
-  de 12 h com as duas próximas marés, temperatura da água, pôr do sol e vento
-  na janela superior. Valores em falta aparecem como `--`.
+  de surf: hora e data (com a temperatura do ar da praia no lugar do mês),
+  ondulação (seta, altura com tendência ▲/▼ para as 3 h seguintes, e período),
+  gráfico da maré de 12 h com as duas próximas marés, temperatura da água, pôr
+  do sol e, na janela superior, vento da praia com rajada (ex. `12-18KT`).
+  Sem previsão da Stormglass, a janela usa o vento do Garmin Weather. O ecrã é
+  fixo: não tem campos configuráveis. Valores em falta aparecem como `--`.
 - **Zulu** — digital, tema claro, escuro ou automático, com campos de altitude
   e pressão, DTG em UTC, janela de azimute e serra por cima da assinatura.
 
-Zulu e Surf permitem escolher os dados da janela superior. Também é
+O Zulu permite escolher os dados da janela superior e dos dois campos. Também é
 possível ocultar a assinatura e, no Zulu, o DTG e as coordenadas. O formato das
 coordenadas pode ser graus/minutos inteiros (`N38 43`) ou minutos decimais
 (`N3843.5`). As unidades de temperatura, altitude, pressão e velocidade são
@@ -35,7 +40,7 @@ Os mostradores analógicos não têm ponteiro dos segundos.
 
 ## Surf: dados da Stormglass
 
-Ondulação, marés e temperatura da água vêm da [Stormglass](https://stormglass.io)
+Ondulação, marés, temperatura da água e do ar e vento da praia vêm da [Stormglass](https://stormglass.io)
 (API v2). Nas definições do mostrador, na app Connect IQ do telemóvel:
 
 - **Surf: chave da Stormglass** — a chave pessoal (plano gratuito: 10 pedidos
@@ -51,7 +56,11 @@ Um serviço em segundo plano (`source/SurfService.mc`) faz no máximo um pedido
 por hora (de 5 em 5 minutos até chegarem os primeiros dados) e no máximo 8 por
 24 horas: marés uma vez por dia (de -12 h a +48 h, alturas relativas ao LAT,
 próximo do zero hidrográfico das tabelas portuguesas) e o mar de 4 em 4 horas
-(ondulação principal e temperatura da água, fonte `sg`). Os dados ficam
+(fonte `sg`). A Stormglass conta pedidos, não parâmetros: cada pedido do mar
+traz, num só pedido, a previsão hora a hora das 12 h seguintes de ondulação
+principal, temperatura da água e do ar, vento e rajada, e o mostrador mostra
+sempre a hora atual. Se a resposta não couber na memória do serviço em segundo
+plano, os pedidos seguintes passam a 6 h. Os dados ficam
 guardados no relógio: sem telemóvel mantêm-se os últimos, e um `!` a seguir
 ao período indica dados de mar com mais de 8 horas. Com a chave recusada
 aparece `KEY?`; com o limite diário atingido, `QUOTA`. Enquanto não houver
@@ -94,7 +103,7 @@ Para abrir qualquer variante de referência no simulador:
 Estas builds usam dados fixos; Navy (claro e escuro) mostra 10:07 de segunda,
 16 de novembro, com reunião às 14:30 e 8 432 passos, e
 Surf (escuro e claro) mostra segunda, 16 de novembro, às 16:33, com ondulação
-de 1.8 m a 12 s, baixa-mar às 20:45 e preia-mar às 02:57. Zulu também está
+de 1.9 m a subir e 12 s, vento de NO a 12-18 KT, ar a 19°, baixa-mar às 20:45 e preia-mar às 02:57. Zulu também está
 disponível nos dois temas:
 
 ```powershell
@@ -103,7 +112,13 @@ disponível nos dois temas:
 ```
 
 As variantes de demonstração usam um ID Connect IQ de teste separado. O ID de
-produção em `manifest.xml` mantém-se inalterado para não afetar a aplicação
-publicada.
+produção em `manifest.xml` tem de se manter: a loja não reutiliza IDs, nem de
+apps apagadas, e todas as versões têm de ser assinadas com a mesma chave.
+
+Para gerar o pacote da loja:
+
+```powershell
+monkeyc -e -r -f monkey.jungle -y C:\caminho\para\developer_key -o bin\TaticoNavy.iq
+```
 
 Não inclua a chave privada de programador no repositório.

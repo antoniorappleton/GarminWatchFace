@@ -42,12 +42,8 @@
     <string id="None">Sem dados</string>
     <string id="ZuluBubble1Title">Zulu: janela, linha 1</string>
     <string id="ZuluBubble2Title">Zulu: janela, linha 2</string>
-    <string id="SurfBubble1Title">Surf: janela, linha 1</string>
-    <string id="SurfBubble2Title">Surf: janela, linha 2</string>
     <string id="ZuluField1Title">Zulu: campo esquerdo</string>
     <string id="ZuluField2Title">Zulu: campo direito</string>
-    <string id="SurfLine1Title">Surf: linha superior</string>
-    <string id="SurfLine2Title">Surf: linha inferior</string>
     <string id="StormglassKeyTitle">Surf: chave da Stormglass</string>
     <string id="SpotLatTitle">Surf: latitude da praia (ex. 38.68)</string>
     <string id="SpotLonTitle">Surf: longitude da praia (ex. -9.34)</string>

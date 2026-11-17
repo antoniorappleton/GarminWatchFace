@@ -22,7 +22,13 @@ function demoValue(id, style, dark) {
             // Preia-mar 14:30 3.3 m, baixa-mar 20:45 0.8 m, preia-mar 02:57 3.1 m.
             return [[now - 7380, 3.3, 1], [now + 15120, 0.8, 0], [now + 37440, 3.1, 1]];
         }
-        return {"t" => now - 1800, "h" => 1.8, "p" => 12, "d" => 315, "w" => 17.2};
+        // Previsão hora a hora desde as 16:00: ondulação 1.8 m a subir para 2.1 m,
+        // 12 s de NO, água 17°, vento de NO a 12 KT com rajada de 18 KT, ar 19°.
+        var x = [];
+        for (var i = 0; i < 12; i++) {
+            x.add([1.8 + 0.1 * i, 12, 315, 17.2, 6.2, 315, 9.3, 19.4]);
+        }
+        return {"r" => now - 1800, "t" => now - 1980, "x" => x};
     } else if (id == 23) {
         return 315;  // vento de noroeste
     } else if (id == 25) {

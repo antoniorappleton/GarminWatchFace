@@ -79,30 +79,6 @@
             <listEntry value="7">@Strings.FieldCardinal</listEntry>
         </settingConfig>
     </setting>
-    <setting propertyKey="@Properties.SurfBubble1" title="@Strings.SurfBubble1Title">
-        <settingConfig type="list">
-            <listEntry value="0">@Strings.FieldTemp</listEntry>
-            <listEntry value="1">@Strings.FieldRain</listEntry>
-            <listEntry value="2">@Strings.FieldWind</listEntry>
-            <listEntry value="3">@Strings.FieldMoon</listEntry>
-            <listEntry value="4">@Strings.FieldBattery</listEntry>
-            <listEntry value="5">@Strings.FieldAlt</listEntry>
-            <listEntry value="6">@Strings.FieldAzimuth</listEntry>
-            <listEntry value="7">@Strings.FieldCardinal</listEntry>
-        </settingConfig>
-    </setting>
-    <setting propertyKey="@Properties.SurfBubble2" title="@Strings.SurfBubble2Title">
-        <settingConfig type="list">
-            <listEntry value="0">@Strings.FieldTemp</listEntry>
-            <listEntry value="1">@Strings.FieldRain</listEntry>
-            <listEntry value="2">@Strings.FieldWind</listEntry>
-            <listEntry value="3">@Strings.FieldMoon</listEntry>
-            <listEntry value="4">@Strings.FieldBattery</listEntry>
-            <listEntry value="5">@Strings.FieldAlt</listEntry>
-            <listEntry value="6">@Strings.FieldAzimuth</listEntry>
-            <listEntry value="7">@Strings.FieldCardinal</listEntry>
-        </settingConfig>
-    </setting>
     <setting propertyKey="@Properties.ZuluField1" title="@Strings.ZuluField1Title">
         <settingConfig type="list">
             <listEntry value="0">@Strings.FieldAlt</listEntry>
@@ -118,34 +94,6 @@
         </settingConfig>
     </setting>
     <setting propertyKey="@Properties.ZuluField2" title="@Strings.ZuluField2Title">
-        <settingConfig type="list">
-            <listEntry value="0">@Strings.FieldAlt</listEntry>
-            <listEntry value="1">@Strings.FieldPressure</listEntry>
-            <listEntry value="2">@Strings.FieldTemp</listEntry>
-            <listEntry value="3">@Strings.FieldRain</listEntry>
-            <listEntry value="4">@Strings.FieldWind</listEntry>
-            <listEntry value="5">@Strings.FieldSunrise</listEntry>
-            <listEntry value="6">@Strings.FieldSunset</listEntry>
-            <listEntry value="7">@Strings.FieldMoon</listEntry>
-            <listEntry value="8">@Strings.FieldAzimuth</listEntry>
-            <listEntry value="9">@Strings.None</listEntry>
-        </settingConfig>
-    </setting>
-    <setting propertyKey="@Properties.SurfLine1" title="@Strings.SurfLine1Title">
-        <settingConfig type="list">
-            <listEntry value="0">@Strings.FieldAlt</listEntry>
-            <listEntry value="1">@Strings.FieldPressure</listEntry>
-            <listEntry value="2">@Strings.FieldTemp</listEntry>
-            <listEntry value="3">@Strings.FieldRain</listEntry>
-            <listEntry value="4">@Strings.FieldWind</listEntry>
-            <listEntry value="5">@Strings.FieldSunrise</listEntry>
-            <listEntry value="6">@Strings.FieldSunset</listEntry>
-            <listEntry value="7">@Strings.FieldMoon</listEntry>
-            <listEntry value="8">@Strings.FieldAzimuth</listEntry>
-            <listEntry value="9">@Strings.None</listEntry>
-        </settingConfig>
-    </setting>
-    <setting propertyKey="@Properties.SurfLine2" title="@Strings.SurfLine2Title">
         <settingConfig type="list">
             <listEntry value="0">@Strings.FieldAlt</listEntry>
             <listEntry value="1">@Strings.FieldPressure</listEntry>

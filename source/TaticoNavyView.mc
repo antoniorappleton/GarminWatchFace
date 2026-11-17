@@ -50,7 +50,7 @@ class TaticoNavyView extends WatchUi.WatchFace {
     private var _speedUnit = 0;
     private var _bubbleA = 2;
     private var _bubbleB = 3;
-    private var _fieldA = 0;    // campos do Zulu ou linhas do Surf
+    private var _fieldA = 0;    // campos do Zulu
     private var _fieldB = 1;
 
     private var _f9 = null;
@@ -76,10 +76,10 @@ class TaticoNavyView extends WatchUi.WatchFace {
     private var _sgSea = null;
     private var _sgErr = null;
 
-    // Ponteiros periféricos do Navy: deslizam ao longo do anel das marcas, sem
-    // tocar no centro. Pares [distância ao centro, desvio lateral].
-    private var _hourTri = [[59, 7], [72, 0], [59, -7]];
-    private var _minTri = [[73, 11], [87, 0], [73, -11]];
+    // Ponteiros periféricos do Navy: losangos esticados para o centro, que param
+    // antes dos dados do meio. Pares [distância ao centro, desvio lateral].
+    private var _hourHand = [[46, 0], [61, 6], [72, 0], [61, -6]];
+    private var _minHand = [[53, 0], [75, 8], [87, 0], [75, -8]];
 
     // Numerais das 3 às 12: centro x, topo y, cardeal (1 = fonte de 17 px).
     // Os das posições 1 e 2 (030 e 060) desenham-se à parte, em drawAnalog.
@@ -136,13 +136,11 @@ class TaticoNavyView extends WatchUi.WatchFace {
         _pressureUnit = setting("PressureUnit", 1);
         _speedUnit = setting("SpeedUnit", 1);
         var bubbleFields = [2, 3, 4, 7, 18, 0, 8, 13];
-        // O Navy tem a subjanela fixa (nascer e pôr do sol).
-        var bubbleA = setting(_style == 2 ? "SurfBubble1" : "ZuluBubble1", 7);
-        var bubbleB = setting(_style == 2 ? "SurfBubble2" : "ZuluBubble2", 7);
-        _bubbleA = bubbleFields[bubbleA];
-        _bubbleB = bubbleFields[bubbleB];
-        _fieldA = setting(_style == 2 ? "SurfLine1" : "ZuluField1", 9);
-        _fieldB = setting(_style == 2 ? "SurfLine2" : "ZuluField2", 9);
+        // Só o Zulu é configurável: o Navy e o Surf têm a subjanela e as linhas fixas.
+        _bubbleA = bubbleFields[setting("ZuluBubble1", 7)];
+        _bubbleB = bubbleFields[setting("ZuluBubble2", 7)];
+        _fieldA = setting("ZuluField1", 9);
+        _fieldB = setting("ZuluField2", 9);
         _hasKey = surfKey() != null;
         _spot = surfSpot();
         reloadSurf();
@@ -211,9 +209,9 @@ class TaticoNavyView extends WatchUi.WatchFace {
             text(dc, 88 * (i % 2), 88 * (i / 2), _ring, i.toString());
         }
 
-        // Sem ponteiros nem eixo ao centro: só os dois triângulos no anel.
-        drawPeripheralHand(dc, (hour % 12 + min / 60.0) * 30, _hourTri);
-        drawPeripheralHand(dc, min * 6, _minTri);
+        // Sem ponteiros nem eixo ao centro: só os dois losangos junto ao anel.
+        drawPeripheralHand(dc, (hour % 12 + min / 60.0) * 30, _hourHand);
+        drawPeripheralHand(dc, min * 6, _minHand);
 
         // Texto acima dos ponteiros para preservar a leitura dos dados e da escala.
         dc.setColor(_fg, Graphics.COLOR_TRANSPARENT);
@@ -263,7 +261,7 @@ class TaticoNavyView extends WatchUi.WatchFace {
         outlined(dc, left + 15, 121, _f13, steps);
     }
 
-    // Ponteiro periférico do Navy: triângulo com contorno na cor do fundo.
+    // Ponteiro periférico do Navy: losango com contorno na cor do fundo.
     private function drawPeripheralHand(dc, angle, shape) as Void {
         dc.setColor(_bg, _bg);
         dc.fillPolygon(handPoints(angle, shape, 1));
@@ -272,16 +270,27 @@ class TaticoNavyView extends WatchUi.WatchFace {
     }
 
     // Converte uma forma [distância, desvio] em pontos no ecrã (0° = 12 horas).
-    // grow > 0 alarga a forma em todas as direções (para o contorno).
+    // grow > 0 alarga a forma em todas as direções (para o contorno): as pontas
+    // afastam-se do meio da forma, para dentro e para fora.
     private function handPoints(angle, shape, grow) {
         var a = Math.toRadians(angle);
         var sn = Math.sin(a);
         var cs = Math.cos(a);
+        var lo = shape[0][0];
+        var hi = lo;
+        for (var i = 1; i < shape.size(); i++) {
+            lo = shape[i][0] < lo ? shape[i][0] : lo;
+            hi = shape[i][0] > hi ? shape[i][0] : hi;
+        }
         var pts = [];
         for (var i = 0; i < shape.size(); i++) {
             var r = shape[i][0];
             var off = shape[i][1];
-            r = r + (r < 0 ? -grow : grow);
+            if (r * 2 < lo + hi) {
+                r = r - grow;
+            } else if (r * 2 > lo + hi) {
+                r = r + grow;
+            }
             if (off > 0) {
                 off = off + grow;
             } else if (off < 0) {
@@ -355,36 +364,57 @@ class TaticoNavyView extends WatchUi.WatchFace {
         var t = Gregorian.info(new Time.Moment(now), Time.FORMAT_SHORT);
         dc.setColor(_fg, Graphics.COLOR_TRANSPARENT);
 
-        // Hora (base y = 44) e data em português.
+        // Mar à hora atual, da previsão guardada (ver surfRow).
+        var sea = surfSea();
+        var row = surfRow(sea, now);
+
+        // Hora (base y = 44) e data em português; com temperatura do ar da praia,
+        // esta fica no lugar do mês (a linha de baixo já não tem espaço).
         text(dc, 26, 23, _f22, t.hour.format("%02d") + ":" + t.min.format("%02d"));
-        text(dc, 26, 48, _f9, ["DOM", "SEG", "TER", "QUA", "QUI", "SEX", "SAB"][t.day_of_week - 1]
-            + " " + t.day.toString() + " "
-            + ["JAN", "FEV", "MAR", "ABR", "MAI", "JUN", "JUL", "AGO", "SET", "OUT", "NOV", "DEZ"][t.month - 1]);
+        var date = ["DOM", "SEG", "TER", "QUA", "QUI", "SEX", "SAB"][t.day_of_week - 1]
+            + " " + t.day.toString() + " ";
+        if (row != null && row[7] != null) {
+            date += " AR " + round(row[7]).toString() + "°";
+        } else {
+            date += ["JAN", "FEV", "MAR", "ABR", "MAI", "JUN", "JUL", "AGO", "SET", "OUT", "NOV", "DEZ"][t.month - 1];
+        }
+        text(dc, 26, 48, _f9, date);
         dc.fillRectangle(8, 64, 101, 1);
         dc.fillRectangle(4, 104, 168, 1);
 
-        // Ondulação: seta para onde vai, altura e período (base y = 97).
-        var sea = surfSea();
+        // Ondulação: seta para onde vai, altura com tendência e período (base y = 97).
         var height = "--";
         var period = "--";
         var unit = "s";
-        if (sea != null) {
-            // Dados de mar com mais de 8 h: "!" a seguir ao período.
-            var age = sea["r"] != null ? sea["r"] : sea["t"];
-            if (age != null && now - age > 28800) {
+        var trend = 0;
+        if (row != null) {
+            // Dados de mar pedidos há mais de 8 h: "!" a seguir ao período.
+            if (now - sea["r"] > 28800) {
                 unit = "s!";
             }
-            if (sea["d"] != null) {
-                drawArrow(dc, 24, 86, 9, sea["d"] + 180);
+            if (row[2] != null) {
+                drawArrow(dc, 24, 86, 9, row[2] + 180);
             }
-            if (sea["h"] != null) {
-                height = sea["h"].format("%.1f");
+            if (row[0] != null) {
+                height = row[0].format("%.1f");
+                // Tendência: altura daqui a 3 h, se a previsão lá chegar (10 cm de margem).
+                var later = surfRow(sea, now + 10800);
+                if (later != null && later != row && later[0] != null) {
+                    trend = later[0] - row[0] >= 0.1 ? 1 : (row[0] - later[0] >= 0.1 ? -1 : 0);
+                }
             }
-            if (sea["p"] != null) {
-                period = round(sea["p"]).toString();
+            if (row[1] != null) {
+                period = round(row[1]).toString();
             }
         }
-        bigWithUnit(dc, 42, height, "m");
+        var mx = bigWithUnit(dc, 42, height, "m");
+        if (trend != 0) {
+            // Triângulo de 7 px por cima do "m": ponta para cima a subir, para baixo a descer.
+            for (var r = 0; r < 4; r++) {
+                var w = 1 + 2 * r;
+                dc.fillRectangle(mx + 4 - r, trend > 0 ? 75 + r : 81 - r, w, 1);
+            }
+        }
         bigWithUnit(dc, 108, period, unit);
 
         var tides = surfTides();
@@ -414,8 +444,8 @@ class TaticoNavyView extends WatchUi.WatchFace {
             dc.fillRectangle(x, y < yp ? y : yp, 1, (y - yp).abs() + 1);
         }
         var water = "--";
-        if (sea != null && sea["w"] != null) {
-            water = round(sea["w"]).toString() + "°";
+        if (row != null && row[3] != null) {
+            water = round(row[3]).toString() + "°";
         }
         surfText(dc, 59, 143, _f13, water);
 
@@ -454,9 +484,12 @@ class TaticoNavyView extends WatchUi.WatchFace {
     }
 
     // Número grande (28 px) com a unidade em 13 px, 2 px depois, na mesma linha de base.
-    private function bigWithUnit(dc as Dc, x, str, unit) as Void {
+    // Devolve o x da unidade.
+    private function bigWithUnit(dc as Dc, x, str, unit) as Number {
+        var ux = x + dc.getTextWidthInPixels(str, _f28) + 2;
         text(dc, x, 71, _f28, str);
-        text(dc, x + dc.getTextWidthInPixels(str, _f28) + 2, 84, _f13, unit);
+        text(dc, ux, 84, _f13, unit);
+        return ux;
     }
 
     // Onda da água: duas ondulações de 7 px, 2 px para cada lado de y = 151.
@@ -567,22 +600,43 @@ class TaticoNavyView extends WatchUi.WatchFace {
         dc.fillPolygon(pts);
     }
 
-    // Subjanela do Surf: círculo cheio, seta do vento, velocidade e origem.
+    // Subjanela do Surf: círculo cheio, seta do vento, velocidade (com rajada) e origem.
+    // Vento da praia (Stormglass) quando há previsão; senão o do Garmin Weather.
     private function drawSurfSubscreen(dc as Dc) as Void {
         var cx = _sx + 31;
         var cy = _sy + 31;
         dc.setColor(_fg, _fg);
         dc.fillCircle(cx, cy, 31);
         dc.setColor(_bg, Graphics.COLOR_TRANSPARENT);
-        var bearing = windBearing();
+        var row = surfRow(surfSea(), surfNow());
+        var bearing;
+        var speed;
+        if (row != null && row[4] != null && row[5] != null) {
+            bearing = row[5];
+            var unit = _speedUnit == 1 ? "km/h" : "KT";
+            speed = speedNumber(row[4]);
+            if (row[6] != null && row[6] > row[4]) {
+                speed += "-" + speedNumber(row[6]);
+            }
+            // Com rajada, a unidade só fica se couber no círculo.
+            speed = dc.getTextWidthInPixels(speed + unit, _f13) <= 56 ? speed + unit : speed;
+        } else {
+            bearing = windBearing();
+            speed = value(4);
+            speed = speed.substring(0, 2).equals("--") ? "--" : speed;
+        }
         var from = "--";
         if (bearing != null) {
             drawArrow(dc, cx, cy - 13, 8, bearing + 180);
             from = ["N", "NE", "E", "SE", "S", "SO", "O", "NO"][((round(bearing) % 360 + 382) % 360) / 45];
         }
-        var speed = value(4);
-        surfCentered(dc, cx, cy - 2, _f13, speed.substring(0, 2).equals("--") ? "--" : speed);
+        surfCentered(dc, cx, cy - 2, _f13, speed);
         surfCentered(dc, cx, cy + 13, _f9, from);
+    }
+
+    // Velocidade em m/s convertida para a unidade das definições, sem unidade.
+    private function speedNumber(ms) as String {
+        return round(ms * (_speedUnit == 1 ? 3.6 : 1.94384)).toString();
     }
 
     // Pôr do sol de hoje na praia, em hora local: Weather.getSunset (API 3.3.0,
@@ -653,17 +707,34 @@ class TaticoNavyView extends WatchUi.WatchFace {
         return null;
     }
 
-    // Mar {"t" leitura, "r" pedido, "h" altura m, "p" período s, "d" origem °, "w" água °C}; ou null.
+    // Previsão do mar {"r" pedido, "t" 1.ª hora, "x" [[...], ...]} (ver SurfService.mc); ou null.
     private function surfSea() {
         var demo = demoValue(22, 2, _dark);
         if (demo != null) {
             return demo;
         }
         var d = _sgSea;
-        if (_hasKey && d instanceof Dictionary && !surfMoved(d["l"], surfPosition())) {
+        if (_hasKey && d instanceof Dictionary && d["x"] instanceof Array && d["x"].size() > 0
+                && !surfMoved(d["l"], surfPosition())) {
             return d;
         }
         return null;
+    }
+
+    // Hora da previsão mais próxima do instante t: [ondulação m, período s, origem °,
+    // água °C, vento m/s, origem do vento °, rajada m/s, ar °C]. Depois do fim da
+    // previsão fica a última hora; null sem previsão ou antes do início.
+    private function surfRow(sea, t) {
+        if (sea == null) {
+            return null;
+        }
+        var x = sea["x"];
+        var i = t - sea["t"] + 1800;
+        if (i < 0) {
+            return null;
+        }
+        i = i / 3600;
+        return x[i < x.size() ? i : x.size() - 1];
     }
 
     // Aviso no lugar das próximas marés: "KEY?" sem chave ou com chave recusada,
@@ -923,10 +994,11 @@ class TaticoNavyView extends WatchUi.WatchFace {
                     new Complications.Id(Complications.COMPLICATION_TYPE_CALENDAR_EVENTS));
                 if (c != null && c.value != null) {
                     out = c.value.toString();
-                    // Se o rótulo for só o nome da complicação ("CALENDAR"...), não se mostra.
+                    // Se o rótulo for só o nome da complicação ("NEXT EVENT",
+                    // "CALENDAR"...), não se mostra: vai-se direto ao evento.
                     var title = c.longLabel;
                     if (title instanceof String && title.length() > 0 && out.find(title) == null
-                            && !(title.length() >= 4 && title.toUpper().substring(0, 4).equals("CALE"))) {
+                            && !genericEventLabel(title.toUpper())) {
                         out = out + " " + title;
                     }
                 }
@@ -935,6 +1007,27 @@ class TaticoNavyView extends WatchUi.WatchFace {
             }
         }
         return out == null || out.length() == 0 ? "SEM EVENTOS" : out.toUpper();
+    }
+
+    // Nomes genéricos que o sistema dá à complicação do calendário, em vez do
+    // título (ex.: "Next Event Time" no Instinct 3).
+    private function genericEventLabel(label as String) as Boolean {
+        if (label.length() >= 4 && label.substring(0, 4).equals("CALE")) {
+            return true;
+        }
+        var parts = ["NEXT EVENT", "UPCOMING EVENT", "PRÓXIMO EVENTO", "PROXIMO EVENTO"];
+        for (var i = 0; i < parts.size(); i++) {
+            if (label.find(parts[i]) != null) {
+                return true;
+            }
+        }
+        var names = ["EVENT", "EVENTS", "EVENTO", "EVENTOS", "AGENDA"];
+        for (var i = 0; i < names.size(); i++) {
+            if (label.equals(names[i])) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private function round(x) as Number {

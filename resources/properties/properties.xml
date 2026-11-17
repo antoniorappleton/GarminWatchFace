@@ -11,12 +11,8 @@
     <property id="SpeedUnit" type="number">0</property>
     <property id="ZuluBubble1" type="number">6</property>
     <property id="ZuluBubble2" type="number">7</property>
-    <property id="SurfBubble1" type="number">2</property>
-    <property id="SurfBubble2" type="number">3</property>
     <property id="ZuluField1" type="number">0</property>
     <property id="ZuluField2" type="number">1</property>
-    <property id="SurfLine1" type="number">5</property>
-    <property id="SurfLine2" type="number">6</property>
     <!-- Surf: chave da Stormglass e posição fixa da praia (texto; vazio = última posição conhecida) -->
     <property id="StormglassKey" type="string"></property>
     <property id="SpotLat" type="string"></property>

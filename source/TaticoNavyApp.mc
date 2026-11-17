@@ -96,12 +96,8 @@ function settingDefs() {
             [Rez.Strings.UnitKnots, Rez.Strings.UnitKmh], false],
         ["ZuluBubble1", Rez.Strings.ZuluBubble1Title, bubbleFields, false],
         ["ZuluBubble2", Rez.Strings.ZuluBubble2Title, bubbleFields, false],
-        ["SurfBubble1", Rez.Strings.SurfBubble1Title, bubbleFields, false],
-        ["SurfBubble2", Rez.Strings.SurfBubble2Title, bubbleFields, false],
         ["ZuluField1", Rez.Strings.ZuluField1Title, fields, false],
-        ["ZuluField2", Rez.Strings.ZuluField2Title, fields, false],
-        ["SurfLine1", Rez.Strings.SurfLine1Title, fields, false],
-        ["SurfLine2", Rez.Strings.SurfLine2Title, fields, false]
+        ["ZuluField2", Rez.Strings.ZuluField2Title, fields, false]
     ];
 }
 

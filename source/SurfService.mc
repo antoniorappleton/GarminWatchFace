@@ -14,7 +14,10 @@ import Toybox.Time.Gregorian;
 //
 // Application.Storage:
 //   sgTides  {"t" pedido, "l" [lat, lon], "x" [[instante, altura m, 1 preia / 0 baixa], ...]}
-//   sgSea    {"r" pedido, "t" hora da leitura, "l" [lat, lon], "h" m, "p" s, "d" origem °, "w" °C}
+//   sgSea    {"r" pedido, "t" instante da 1.ª hora, "l" [lat, lon], "x" [[hora a hora:
+//            ondulação m, período s, origem °, água °C, vento m/s, origem do vento °,
+//            rajada m/s, ar °C], ...]} (valores em falta = null)
+//   sgSeaSmall true depois de uma resposta do mar grande demais: previsão de 6 h
 //   sgLog    instantes dos pedidos que chegaram ao servidor nas últimas 24 h (máx. 8)
 //   sgTry    instante da última tentativa de marés (evita insistir numa que falha)
 //   sgErr    "KEY?" ou "QUOTA"; sgErrT instante do erro
@@ -26,6 +29,10 @@ import Toybox.Time.Gregorian;
 const SG_MAX_PER_DAY = 8;       // o plano gratuito permite 10
 const SG_TIDES_MAX_AGE = 86400; // 24 h
 const SG_SEA_MAX_AGE = 14400;   // 4 h
+const SG_SEA_HOURS = 12;        // previsão do mar guardada, hora a hora
+const SG_SEA_HOURS_SMALL = 6;   // depois de uma resposta grande demais
+// Ordem dos valores em cada hora de sgSea["x"].
+const SG_SEA_PARAMS = "swellHeight,swellPeriod,swellDirection,waterTemperature,windSpeed,windDirection,gust,airTemperature";
 
 // Chave da Stormglass das definições, ou null se vazia.
 (:background)
@@ -105,10 +112,13 @@ class SurfService extends System.ServiceDelegate {
                  "start" => now - (small ? 21600 : 43200), "end" => now + (small ? 86400 : 172800)},
                 options, method(:onTides));
         } else {
+            // A Stormglass conta pedidos, não parâmetros: vem tudo no mesmo pedido,
+            // com previsão hora a hora para o mostrador escolher a hora atual.
+            var hours = Application.Storage.getValue("sgSeaSmall") == true ? SG_SEA_HOURS_SMALL : SG_SEA_HOURS;
             Communications.makeWebRequest("https://api.stormglass.io/v2/weather/point",
                 {"lat" => _pos[0], "lng" => _pos[1], "source" => "sg",
-                 "params" => "swellHeight,swellPeriod,swellDirection,waterTemperature",
-                 "start" => now, "end" => now + 21600},
+                 "params" => SG_SEA_PARAMS,
+                 "start" => now - now % 3600, "end" => now - now % 3600 + hours * 3600},
                 options, method(:onSea));
         }
     }
@@ -133,7 +143,8 @@ class SurfService extends System.ServiceDelegate {
             return 1;
         }
         var sea = Application.Storage.getValue("sgSea");
-        if (!(sea instanceof Dictionary) || now - sea["r"] > SG_SEA_MAX_AGE || surfMoved(sea["l"], _pos)) {
+        if (!(sea instanceof Dictionary) || !(sea["x"] instanceof Array) || now - sea["r"] > SG_SEA_MAX_AGE
+                || surfMoved(sea["l"], _pos)) {
             return 2;
         }
         return 0;
@@ -208,25 +219,35 @@ class SurfService extends System.ServiceDelegate {
         var hours = (code == 200 && data instanceof Dictionary) ? data["hours"] : null;
         data = null;
         if (hours instanceof Array) {
-            // A hora mais próxima de agora.
-            var now = Time.now().value();
-            var best = null;
-            var bestT = 0;
-            for (var i = 0; i < hours.size(); i++) {
-                var t = hours[i] instanceof Dictionary ? parseTime(hours[i]["time"]) : null;
-                if (t != null && (best == null || (t - now).abs() < (bestT - now).abs())) {
-                    best = hours[i];
-                    bestT = t;
+            // Série compacta hora a hora, a partir da primeira hora com data válida;
+            // cada hora lida é largada logo, para poupar memória.
+            var names = ["swellHeight", "swellPeriod", "swellDirection", "waterTemperature",
+                "windSpeed", "windDirection", "gust", "airTemperature"];
+            var first = 0;
+            var out = [];
+            for (var i = 0; i < hours.size() && out.size() < SG_SEA_HOURS; i++) {
+                var hour = hours[i];
+                hours[i] = null;
+                var t = hour instanceof Dictionary ? parseTime(hour["time"]) : null;
+                if (t == null || (out.size() > 0 && t != first + out.size() * 3600)) {
+                    continue;
                 }
+                if (out.size() == 0) {
+                    first = t;
+                }
+                var row = new [names.size()];
+                for (var j = 0; j < names.size(); j++) {
+                    row[j] = sg(hour, names[j]);
+                }
+                out.add(row);
             }
-            if (best != null) {
-                Background.exit({"k" => 2, "t" => bestT, "l" => _pos,
-                    "h" => sg(best, "swellHeight"), "p" => sg(best, "swellPeriod"),
-                    "d" => sg(best, "swellDirection"), "w" => sg(best, "waterTemperature")});
+            hours = null;
+            if (out.size() > 0) {
+                Background.exit({"k" => 2, "t" => first, "l" => _pos, "x" => out});
                 return;
             }
         }
-        Background.exit({"k" => 0, "e" => code});
+        Background.exit({"k" => 0, "e" => code, "s" => true});
     }
 
     // Cada parâmetro vem como {"sg": valor}.
@@ -274,8 +295,11 @@ function surfStore(data) as Void {
                 Application.Storage.setValue("sgErr", "QUOTA");
                 Application.Storage.setValue("sgErrT", now);
             } else if (code == -402 || code == -403) {
-                Application.Storage.setValue("sgSmall", true);  // próximo pedido de marés mais curto
-                System.println("SG resposta grande demais (" + code + "): intervalo das mares reduzido");
+                // Próximo pedido do mesmo tipo mais curto.
+                var sea = data["s"] == true;
+                Application.Storage.setValue(sea ? "sgSeaSmall" : "sgSmall", true);
+                System.println("SG resposta grande demais (" + code + "): intervalo "
+                    + (sea ? "do mar" : "das mares") + " reduzido");
             } else if (code instanceof Number) {
                 Application.Storage.setValue("sgNet", code);
             }
