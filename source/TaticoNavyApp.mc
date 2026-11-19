@@ -16,7 +16,7 @@ class TaticoNavyApp extends Application.AppBase {
 
     function getInitialView() {
         _view = new TaticoNavyView();
-        surfSchedule();
+        surfSchedule(true);
         return [_view];
     }
 
@@ -64,9 +64,8 @@ class TaticoNavyApp extends Application.AppBase {
 
     // Chamado quando as definições mudam (no relógio ou na app do telemóvel).
     function onSettingsChanged() as Void {
-        // Chave ou praia podem ter mudado: volta a tentar e reajusta o agendamento.
-        Application.Storage.deleteValue("sgErr");
-        surfSchedule();
+        // Só volta a tentar com uma chave nova; reajusta o agendamento.
+        surfSettingsChanged();
         if (_view != null) {
             _view.loadSettings();
         }

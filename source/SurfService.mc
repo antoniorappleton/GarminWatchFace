@@ -18,17 +18,26 @@ import Toybox.Time.Gregorian;
 //            ondulação m, período s, origem °, água °C, vento m/s, origem do vento °,
 //            rajada m/s, ar °C], ...]} (valores em falta = null)
 //   sgSeaSmall true depois de uma resposta do mar grande demais: previsão de 6 h
-//   sgLog    instantes dos pedidos que chegaram ao servidor nas últimas 24 h (máx. 8)
+//   sgLog    instantes dos pedidos enviados no dia UTC atual (máx. SG_MAX_PER_DAY)
 //   sgTry    instante da última tentativa de marés (evita insistir numa que falha)
+//   sgTrySea instante da última tentativa do mar
 //   sgErr    "KEY?" ou "QUOTA"; sgErrT instante do erro
+//   sgKeyH   hashCode da chave recusada (só se volta a tentar com uma chave nova)
 //   sgNet    último código de erro de outro tipo (rede, servidor), só para o aviso no mostrador
 //   sgSmall  true depois de uma resposta grande demais (-402/-403): marés de -6 h a +24 h
 //   loc      última posição conhecida, gravada pelo mostrador
 // A chave nunca é escrita em Storage nem na consola: só segue no cabeçalho do pedido.
 
+// Orçamento por dia UTC (a quota da Stormglass recomeça à meia-noite UTC).
+// Uso normal: 1 pedido de marés + 4 do mar (de 6 em 6 h) = 5 por dia; o resto
+// cobre mudanças de praia e falhas. Ficam sempre 2 dos 10 livres.
 const SG_MAX_PER_DAY = 8;       // o plano gratuito permite 10
-const SG_TIDES_MAX_AGE = 86400; // 24 h
-const SG_SEA_MAX_AGE = 14400;   // 4 h
+const SG_RESERVE = 3;           // renovar por mudança de posição só com mais folga do que esta
+const SG_TIDES_MAX_AGE = 86400; // 24 h (cada pedido traz 48 h de marés)
+const SG_SEA_MAX_AGE = 21600;   // 6 h (cada pedido traz 12 h de previsão)
+const SG_SEA_MAX_AGE_SMALL = 10800; // 3 h com a previsão curta de 6 h
+const SG_TIDES_RETRY = 10800;   // 3 h entre tentativas de marés
+const SG_SEA_RETRY = 3600;      // 1 h entre tentativas do mar
 const SG_SEA_HOURS = 12;        // previsão do mar guardada, hora a hora
 const SG_SEA_HOURS_SMALL = 6;   // depois de uma resposta grande demais
 // Ordem dos valores em cada hora de sgSea["x"].
@@ -102,8 +111,13 @@ class SurfService extends System.ServiceDelegate {
             :headers => {"Authorization" => key},
             :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON
         };
+        // Conta já ao enviar: se o serviço for terminado antes da resposta, o
+        // pedido pode ter chegado ao servidor e tem de contar na mesma.
+        var log = todayLog(now);
+        log.add(now);
+        Application.Storage.setValue("sgLog", log);
+        Application.Storage.setValue(_kind == 1 ? "sgTry" : "sgTrySea", now);
         if (_kind == 1) {
-            Application.Storage.setValue("sgTry", now);
             var small = Application.Storage.getValue("sgSmall") == true;
             // Alturas relativas ao MLLW: a API só aceita MLLW ou MSL (por omissão),
             // e o MLLW é o mais próximo do zero hidrográfico das tabelas portuguesas.
@@ -132,23 +146,34 @@ class SurfService extends System.ServiceDelegate {
         if ("QUOTA".equals(err) && sameUtcDay(Application.Storage.getValue("sgErrT"), now)) {
             return 0;  // a quota da Stormglass só volta no dia UTC seguinte
         }
-        if (recentLog(now).size() >= SG_MAX_PER_DAY) {
+        var used = todayLog(now).size();
+        if (used >= SG_MAX_PER_DAY) {
             return 0;
         }
+        // Dados de outra posição só se renovam com folga no orçamento: uma posição
+        // aproximada que oscila não gasta a quota do dia.
+        var spare = used < SG_MAX_PER_DAY - SG_RESERVE;
         var tides = Application.Storage.getValue("sgTides");
-        var tried = Application.Storage.getValue("sgTry");
         // "d" 1 = alturas em MLLW (as gravadas antes disso pediram-se com um datum inválido).
         var needTides = !(tides instanceof Dictionary) || tides["d"] != 1 || now - tides["t"] > SG_TIDES_MAX_AGE
-            || surfMoved(tides["l"], _pos) || futureCount(tides["x"], now) < 2;
-        if (needTides && (!(tried instanceof Number) || now - tried >= 10800)) {
+            || futureCount(tides["x"], now) < 2 || (spare && surfMoved(tides["l"], _pos));
+        if (needTides && waited("sgTry", now, SG_TIDES_RETRY)) {
             return 1;
         }
         var sea = Application.Storage.getValue("sgSea");
-        if (!(sea instanceof Dictionary) || !(sea["x"] instanceof Array) || now - sea["r"] > SG_SEA_MAX_AGE
-                || surfMoved(sea["l"], _pos)) {
+        var maxAge = Application.Storage.getValue("sgSeaSmall") == true ? SG_SEA_MAX_AGE_SMALL : SG_SEA_MAX_AGE;
+        var needSea = !(sea instanceof Dictionary) || !(sea["x"] instanceof Array) || now - sea["r"] > maxAge
+            || (spare && surfMoved(sea["l"], _pos));
+        if (needSea && waited("sgTrySea", now, SG_SEA_RETRY)) {
             return 2;
         }
         return 0;
+    }
+
+    // Já passaram gap segundos desde a última tentativa gravada em key?
+    private function waited(key as String, now as Number, gap as Number) as Boolean {
+        var t = Application.Storage.getValue(key);
+        return !(t instanceof Number) || now - t >= gap || now < t;
     }
 
     private function futureCount(list, now) as Number {
@@ -167,13 +192,13 @@ class SurfService extends System.ServiceDelegate {
         return t instanceof Number && t / 86400 == now / 86400;
     }
 
-    // Pedidos que chegaram ao servidor nas últimas 24 h.
-    private function recentLog(now as Number) as Array {
+    // Pedidos enviados no dia UTC atual.
+    private function todayLog(now as Number) as Array {
         var log = Application.Storage.getValue("sgLog");
         var out = [];
         if (log instanceof Array) {
             for (var i = 0; i < log.size(); i++) {
-                if (now - log[i] < 86400) {
+                if (sameUtcDay(log[i], now)) {
                     out.add(log[i]);
                 }
             }
@@ -181,14 +206,19 @@ class SurfService extends System.ServiceDelegate {
         return out;
     }
 
-    // Conta o pedido se o servidor o recebeu (código HTTP, ou resposta grande demais)
-    // e escreve o registo na consola, sem a chave.
+    // O pedido foi contado ao enviar; só se devolve se nunca saiu do relógio
+    // (sem ligação ao telemóvel). Nesse caso também se apaga a tentativa, para
+    // voltar a pedir no evento seguinte em vez de esperar 1 h (mar) ou 3 h (marés).
+    // Escreve o registo na consola, sem a chave.
     private function logRequest(code as Number) as Void {
         var now = Time.now().value();
-        var log = recentLog(now);
-        if (code > 0 || code == -402 || code == -403) {
-            log.add(now);
-            Application.Storage.setValue("sgLog", log);
+        var log = todayLog(now);
+        if (code == -104 || code == -101) {
+            if (log.size() > 0) {
+                log = log.slice(0, log.size() - 1);
+                Application.Storage.setValue("sgLog", log);
+            }
+            Application.Storage.deleteValue(_kind == 1 ? "sgTry" : "sgTrySea");
         }
         System.println("SG " + (_kind == 1 ? "mares" : "mar") + " codigo=" + code + " pedidos24h="
             + log.size() + "/" + SG_MAX_PER_DAY + " mem=" + System.getSystemStats().usedMemory
@@ -292,6 +322,8 @@ function surfStore(data) as Void {
             if (code == 401 || code == 403) {
                 Application.Storage.setValue("sgErr", "KEY?");
                 Application.Storage.setValue("sgErrT", now);
+                var key = surfKey();
+                Application.Storage.setValue("sgKeyH", key == null ? 0 : key.hashCode());
             } else if (code == 402 || code == 429) {
                 Application.Storage.setValue("sgErr", "QUOTA");
                 Application.Storage.setValue("sgErrT", now);
@@ -307,24 +339,76 @@ function surfStore(data) as Void {
             // Sem telemóvel ou erro de rede: mantêm-se os últimos dados guardados.
         }
     }
-    surfSchedule();
+    surfSchedule(false);
 }
 
-// Evento em segundo plano: só no estilo Surf e com chave; de 5 em 5 min até haver
-// marés e mar, depois de hora a hora (os pedidos ficam sempre dentro de SG_MAX_PER_DAY).
-function surfSchedule() as Void {
+// Definições mudadas (no relógio ou no telemóvel). Trocar de mostrador, tema, etc.
+// não gasta pedidos: os dados guardados continuam válidos, "KEY?" só se limpa com
+// uma chave diferente e "QUOTA" só passa no dia UTC seguinte.
+function surfSettingsChanged() as Void {
+    if ("KEY?".equals(Application.Storage.getValue("sgErr"))) {
+        var key = surfKey();
+        if (key != null && key.hashCode() != Application.Storage.getValue("sgKeyH")) {
+            Application.Storage.deleteValue("sgErr");
+        }
+    }
+    surfSchedule(true);
+}
+
+// Evento em segundo plano: com chave, em qualquer estilo (ao mudar para o Surf os
+// dados já lá estão); de 5 em 5 min até haver marés e mar, depois de hora a hora.
+// O número de eventos não pesa na quota: cada evento faz no máximo um pedido,
+// dentro de SG_MAX_PER_DAY e dos intervalos acima.
+// kick: no arranque e ao mudar as definições, um evento já (ou assim que passarem
+// os 5 min mínimos da Garmin desde o último), em vez de esperar o intervalo inteiro.
+// Depois desse evento, surfStore e a verificação periódica da vista repõem o intervalo.
+function surfSchedule(kick as Boolean) as Void {
     if (!(Toybox has :Background)) {
         return;
     }
-    if (surfKey() == null || Application.Properties.getValue("Style") != 2) {
+    if (surfKey() == null) {
         Background.deleteTemporalEvent();
         return;
+    }
+    if (kick) {
+        // A Garmin recusa (InvalidBackgroundTimeException, que fecha o mostrador)
+        // um evento a menos de 5 min do anterior: marca-se para o último + 5 min.
+        // getLastTemporalEventTime pode vir null depois de um arranque mesmo com
+        // um evento recente; nesse caso, se recusar, tenta-se daqui a 5 min.
+        var at = Time.now();
+        var last = Background.getLastTemporalEventTime();
+        if (last != null && at.value() < last.value() + 300) {
+            at = last.add(new Time.Duration(300));
+        }
+        try {
+            Background.registerForTemporalEvent(at);
+        } catch (e) {
+            try {
+                Background.registerForTemporalEvent(Time.now().add(new Time.Duration(300)));
+            } catch (e2) {
+                // Fica o agendamento que havia; a vista volta a verificar de 5 em 5 min.
+            }
+        }
+        return;
+    }
+    var current = Background.getTemporalEventRegisteredTime();
+    if (current instanceof Time.Moment) {
+        // Evento imediato: mantém-se enquanto não correu. Depois de correr repõe-se
+        // o intervalo (sem dados, Background.exit(null) não chama onBackgroundData).
+        var last = Background.getLastTemporalEventTime();
+        var ran = last != null && last.value() >= current.value();
+        if (!ran && Time.now().value() - current.value() < 600) {
+            return;
+        }
     }
     var fast = Application.Storage.getValue("sgErr") == null
         && (Application.Storage.getValue("sgTides") == null || Application.Storage.getValue("sgSea") == null);
     var every = fast ? 300 : 3600;
-    var current = Background.getTemporalEventRegisteredTime();
     if (!(current instanceof Time.Duration) || current.value() != every) {
-        Background.registerForTemporalEvent(new Time.Duration(every));
+        try {
+            Background.registerForTemporalEvent(new Time.Duration(every));
+        } catch (e) {
+            // Nunca deve acontecer (intervalos de 5 min ou mais), mas não fecha o mostrador.
+        }
     }
 }

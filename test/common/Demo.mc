@@ -55,12 +55,12 @@ function demoValue(id, style, dark) {
         return "1633Z";
     } else if (id == 16) {
         if (style == 0) {
-            return 10;  // Navy: 10:07, como na folha
+            return 17;  // Navy: 17:20 (o 150 passa a 17 e o 120 a 20)
         }
         return 16;
     } else if (id == 17) {
         if (style == 0) {
-            return 7;
+            return 20;
         }
         return 33;
     } else if (id == 18) {

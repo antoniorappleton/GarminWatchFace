@@ -18,7 +18,8 @@ import Toybox.Weather;
 // Três estilos, escolhidos nas definições:
 //   0 Navy  analógico, claro ou escuro: data e dois campos ao centro
 //           (por omissão, próximo evento e passos);
-//           subjanela sem dados (o anel e os ponteiros continuam por baixo dela)
+//           sem ponteiros: anel de azimutes com a hora e os minutos em grande;
+//           subjanela sem dados (o anel continua por baixo dela)
 //   1 Zulu  digital, claro ou escuro
 //   2 Surf  digital, claro ou escuro: ondulação, gráfico da maré, água,
 //           pôr do sol e vento na subjanela
@@ -26,7 +27,7 @@ import Toybox.Weather;
 // As posições do Navy e do Zulu são as da folha de design (tatico-navy-folha.png),
 // píxel a píxel; as do Surf, as da tabela do estilo Surf (ecrã de 176 px).
 // Todo o texto, ícones e marcas vêm de fontes de píxeis geradas por
-// tools/gen_assets.py; os ponteiros, as setas e as curvas são desenhados.
+// tools/gen_assets.py; as setas e as curvas são desenhadas.
 //
 // Campos (ids usados em value() e nas definições):
 //   0 altitude  1 pressão  2 temperatura  3 chuva  4 vento
@@ -63,7 +64,7 @@ class TaticoNavyView extends WatchUi.WatchFace {
     private var _ring = null;   // só nos estilos analógicos
     private var _f28 = null;    // HHMMZ do Zulu; ondulação no Surf
     private var _f46 = null;
-    private var _f22 = null;    // só no Surf: hora e xadrez da maré
+    private var _f22 = null;    // Surf: hora e xadrez da maré; Navy: hora e minutos
 
     private var _sx = 113;      // canto da caixa da subjanela (62 x 62 px)
     private var _sy = 7;
@@ -78,16 +79,15 @@ class TaticoNavyView extends WatchUi.WatchFace {
     private var _sgTides = null;
     private var _sgSea = null;
     private var _sgErr = null;
+    private var _schedT = 0;    // última verificação do agendamento do serviço
 
-    // Ponteiros periféricos do Navy: losangos esticados para o centro, que param
-    // antes dos dados do meio. Pares [distância ao centro, desvio lateral].
-    private var _hourHand = [[46, 0], [61, 6], [72, 0], [61, -6]];
-    private var _minHand = [[53, 0], [75, 8], [87, 0], [75, -8]];
-
-    // Numerais das 3 às 12: centro x, topo y, cardeal (1 = fonte de 17 px).
-    // Os das posições 1 e 2 (030 e 060) desenham-se à parte, em drawAnalog.
-    private var _numerals = [150, 78, 1, 148, 116, 0, 122, 142, 0, 88, 140, 1, 53, 142, 0,
-        28, 117, 0, 26, 78, 1, 28, 47, 0, 53, 22, 0, 88, 16, 1];
+    // Azimutes das 12 posições (0 = 12 h, "000"), em 9 px: centro x, topo y.
+    private var _numerals = [88, 19, 123, 22, 145, 47, 150, 82, 145, 116,
+        122, 142, 88, 144, 53, 142, 31, 117, 26, 82, 31, 47, 53, 22];
+    // Centro dos números grandes da hora e dos minutos, por posição: x, y.
+    // Nos lados ficam um pouco para dentro, livres das marcas do anel.
+    private var _bigAt = [88, 23, 129, 32, 141, 54, 145, 88, 141, 121,
+        120, 147, 88, 148, 56, 147, 35, 121, 31, 88, 38, 54, 56, 30];
 
     function initialize() {
         WatchFace.initialize();
@@ -170,6 +170,7 @@ class TaticoNavyView extends WatchUi.WatchFace {
             return;
         }
         _ring = WatchUi.loadResource(Rez.Fonts.Ring);
+        _f22 = WatchUi.loadResource(Rez.Fonts.F22);    // hora e minutos em destaque
     }
 
     // Desenha sempre o ecrã inteiro (evita artefactos na subjanela).
@@ -182,6 +183,13 @@ class TaticoNavyView extends WatchUi.WatchFace {
             _cond = null;  // só em testes: relógio sem meteorologia
         }
         _info = Activity.getActivityInfo();
+        // De 5 em 5 min, confirma que o serviço do Surf continua agendado
+        // (repõe o intervalo depois de um evento imediato que não devolveu dados).
+        var t = Time.now().value();
+        if (t - _schedT >= 300 || t < _schedT) {
+            _schedT = t;
+            surfSchedule(false);
+        }
         dc.setColor(_bg, _bg);
         dc.clear();
         if (_style == 2) {
@@ -210,42 +218,38 @@ class TaticoNavyView extends WatchUi.WatchFace {
         }
 
         // Anel das marcas (4 mosaicos), completo: a subjanela fica sem dados,
-        // para se verem as marcas e os ponteiros também nesse quarto.
+        // para se verem as marcas também nesse quarto.
         dc.setColor(_fg, Graphics.COLOR_TRANSPARENT);
         for (var i = 0; i < 4; i++) {
             text(dc, 88 * (i % 2), 88 * (i / 2), _ring, i.toString());
         }
-
-        // Sem ponteiros nem eixo ao centro: só os dois losangos junto ao anel.
-        drawPeripheralHand(dc, (hour % 12 + min / 60.0) * 30, _hourHand);
-        drawPeripheralHand(dc, min * 6, _minHand);
-
-        // Texto acima dos ponteiros para preservar a leitura dos dados e da escala.
+        // Nas 12h, triângulo no lugar da marca grossa (13 px de base, ponta para fora).
+        dc.setColor(_bg, Graphics.COLOR_TRANSPARENT);
+        dc.fillRectangle(84, 0, 9, 16);
         dc.setColor(_fg, Graphics.COLOR_TRANSPARENT);
-        for (var i = 3; i <= 12; i++) {
-            var k = (i - 3) * 3;
-            var cardinal = _numerals[k + 2] == 1;
-            var cx = _numerals[k];
-            var label = ((hour >= 12 && i != 12) ? i + 12 : i).toString();
-            if (i == 12) {
-                // Círculo das 12h logo abaixo da marca grossa do anel.
-                dc.fillCircle(88, 21, 5);
+        for (var r = 0; r < 13; r++) {
+            dc.fillRectangle(88 - r / 2, 2 + r, 2 * (r / 2) + 1, 1);
+        }
+
+        // Sem ponteiros: o anel só tem azimutes, e o da posição da hora passa a
+        // ser a hora (17 às 17h, 5 às 5h) e o da posição dos minutos passa a ser
+        // os minutos (arredondados à marca de 5 em 5 mais próxima), ambos
+        // grandes; os minutos vão invertidos, para não se confundirem com a hora.
+        var hourPos = hour % 12;
+        var minPos = ((min + 2) / 5) % 12;
+        if (minPos == hourPos) {
+            // Na posição da hora: os minutos vão para a vizinha mais próxima
+            // (o número continua a ser o minuto exato).
+            minPos = (min % 5 >= 3 ? minPos + 11 : minPos + 1) % 12;
+        }
+        for (var p = 0; p < 12; p++) {
+            if (p == hourPos || p == minPos) {
                 continue;
             }
-            if (!cardinal) {
-                // Azimute em graus; nos lados, 3 px para dentro para não tocar nas marcas.
-                label = (i * 30).format("%03d");
-                if (i == 4) {
-                    cx -= 3;
-                } else if (i == 8 || i == 10) {
-                    cx += 3;
-                }
-            }
-            centered(dc, cx, _numerals[k + 1], cardinal ? _f17 : _f9, label);
+            centered(dc, _numerals[p * 2], _numerals[p * 2 + 1], _f9, (p * 30).format("%03d"));
         }
-        // 030 e 060, simétricos do 330 e do 300.
-        centered(dc, 123, 22, _f9, "030");
-        centered(dc, 145, 47, _f9, "060");
+        drawBigHour(dc, _bigAt[hourPos * 2], _bigAt[hourPos * 2 + 1], hour);
+        drawBigMinutes(dc, _bigAt[minPos * 2], _bigAt[minPos * 2 + 1], min);
         if (_showSignature) {
             outlined(dc, (177 - dc.getTextWidthInPixels("appleton", _f9)) / 2, 31, _f9, "appleton");
         }
@@ -294,44 +298,24 @@ class TaticoNavyView extends WatchUi.WatchFace {
         outlined(dc, left + iconW, y, font, str);
     }
 
-    // Ponteiro periférico do Navy: losango com contorno na cor do fundo.
-    private function drawPeripheralHand(dc, angle, shape) as Void {
-        dc.setColor(_bg, _bg);
-        dc.fillPolygon(handPoints(angle, shape, 1));
-        dc.setColor(_fg, _bg);
-        dc.fillPolygon(handPoints(angle, shape, 0));
+    // Hora (0–23) em 22 px, com contorno, centrada em (cx, cy).
+    private function drawBigHour(dc as Dc, cx, cy, hour) as Void {
+        var str = hour.toString();
+        // Algarismos de 22 px: do topo da linha + 5 ao topo + 21.
+        outlined(dc, (2 * cx + 1 - dc.getTextWidthInPixels(str, _f22)) / 2, cy - 13, _f22, str);
     }
 
-    // Converte uma forma [distância, desvio] em pontos no ecrã (0° = 12 horas).
-    // grow > 0 alarga a forma em todas as direções (para o contorno): as pontas
-    // afastam-se do meio da forma, para dentro e para fora.
-    private function handPoints(angle, shape, grow) {
-        var a = Math.toRadians(angle);
-        var sn = Math.sin(a);
-        var cs = Math.cos(a);
-        var lo = shape[0][0];
-        var hi = lo;
-        for (var i = 1; i < shape.size(); i++) {
-            lo = shape[i][0] < lo ? shape[i][0] : lo;
-            hi = shape[i][0] > hi ? shape[i][0] : hi;
-        }
-        var pts = [];
-        for (var i = 0; i < shape.size(); i++) {
-            var r = shape[i][0];
-            var off = shape[i][1];
-            if (r * 2 < lo + hi) {
-                r = r - grow;
-            } else if (r * 2 > lo + hi) {
-                r = r + grow;
-            }
-            if (off > 0) {
-                off = off + grow;
-            } else if (off < 0) {
-                off = off - grow;
-            }
-            pts.add([88 + r * sn + off * cs, 88 - r * cs + off * sn]);
-        }
-        return pts;
+    // Minutos (00–59) em 22 px, invertidos numa caixa, centrados em (cx, cy).
+    private function drawBigMinutes(dc as Dc, cx, cy, min) as Void {
+        var str = min.format("%02d");
+        var w = dc.getTextWidthInPixels(str, _f22);
+        dc.setColor(_bg, Graphics.COLOR_TRANSPARENT);
+        dc.fillRoundedRectangle(cx - w / 2 - 4, cy - 12, w + 7, 24, 4);
+        dc.setColor(_fg, Graphics.COLOR_TRANSPARENT);
+        dc.fillRoundedRectangle(cx - w / 2 - 3, cy - 11, w + 5, 22, 3);
+        dc.setColor(_bg, Graphics.COLOR_TRANSPARENT);
+        text(dc, (2 * cx + 1 - w) / 2, cy - 13, _f22, str);
+        dc.setColor(_fg, Graphics.COLOR_TRANSPARENT);
     }
 
     // ---------- Zulu ----------
@@ -726,15 +710,15 @@ class TaticoNavyView extends WatchUi.WatchFace {
     }
 
     // Extremos da maré [[instante, altura m, 1 preia-mar / 0 baixa-mar], ...], por ordem; ou null.
-    // Sem chave, ou com dados de outra posição, não há marés.
+    // Sem chave não há marés; com dados de outra posição mostram-se os últimos
+    // guardados até o serviço os renovar.
     private function surfTides() {
         var demo = demoValue(21, 2, _dark);
         if (demo != null) {
             return demo;
         }
         var d = _sgTides;
-        if (_hasKey && d instanceof Dictionary && d["x"] instanceof Array
-                && !surfMoved(d["l"], surfPosition())) {
+        if (_hasKey && d instanceof Dictionary && d["x"] instanceof Array) {
             return d["x"];
         }
         return null;
@@ -747,8 +731,7 @@ class TaticoNavyView extends WatchUi.WatchFace {
             return demo;
         }
         var d = _sgSea;
-        if (_hasKey && d instanceof Dictionary && d["x"] instanceof Array && d["x"].size() > 0
-                && !surfMoved(d["l"], surfPosition())) {
+        if (_hasKey && d instanceof Dictionary && d["x"] instanceof Array && d["x"].size() > 0) {
             return d;
         }
         return null;

@@ -6,14 +6,16 @@ por `tools/gen_assets.py`.
 
 ## Estilos
 
-- **Navy** — analógico, tema claro, escuro ou automático, sem ponteiros nem
-  eixo ao centro: dois losangos periféricos (maior para os minutos, menor
-  para as horas) deslizam junto ao anel das marcas e esticam-se para o centro
-  sem chegar aos dados, círculo nas 12h, horas
-  12/24 nas 3, 6 e 9 e azimute em graus nas restantes posições. Ao centro:
+- **Navy** — analógico, tema claro, escuro ou automático, sem ponteiros:
+  triângulo nas 12h e azimute em graus em todas as posições (000, 030, …,
+  330). A hora lê-se no próprio anel: o azimute na posição da hora passa a
+  ser a hora, em grande (às 17h20, o 150 passa a **17**; às 5h20, a **5**), e o
+  da posição dos minutos passa a ser os minutos, em grande e invertido (o 120
+  passa a **20**). Os minutos arredondam à marca de 5 em 5 mais próxima; se
+  calharem na posição da hora, vão para a vizinha. Ao centro:
   a data e dois campos à escolha, por omissão o próximo evento do calendário
   e os passos do dia. A janela superior fica sem
-  dados: as marcas, o 030 e o 060 e os ponteiros veem-se através dela. O tema automático troca às 06:00 e às 18:00 (hora
+  dados: as marcas, o 030 e o 060, a hora e os minutos veem-se através dela. O tema automático troca às 06:00 e às 18:00 (hora
   local) e pode ser claro de dia e escuro de noite, ou o inverso.
 - **Surf** — digital, tema claro, escuro ou automático, dedicado às condições
   de surf: hora e data (com a temperatura do ar da praia no lugar do mês),
@@ -97,7 +99,16 @@ Ondulação, marés, temperatura da água e do ar e vento da praia vêm da [Stor
   decimais (`38.68` e `-9.34`; aceita vírgula). Vazias, usa a última posição
   conhecida do relógio. Basta, portanto, a chave.
 
-Os pedidos só se fazem com o estilo Surf escolhido.
+Com a chave preenchida, os pedidos fazem-se em qualquer estilo (Navy, Zulu ou
+Surf), para que ao mudar para o Surf os dados já lá estejam; com outro mostrador
+de outra app ativo, a Garmin não corre o serviço. O mostrador gasta no máximo
+8 pedidos por dia UTC (a quota da Stormglass recomeça à meia-noite UTC), e
+normalmente 5: as marés uma vez por dia (cada pedido traz 48 h) e o mar de
+6 em 6 h (cada pedido traz 12 h). Trocar de mostrador ou mudar outras
+definições não gasta pedidos, porque os dados guardados continuam a servir.
+Depois de uma chave recusada, só se volta a tentar com uma chave diferente.
+O simulador e outra instalação do mostrador com a mesma chave gastam da mesma
+quota.
 
 Um serviço em segundo plano (`source/SurfService.mc`) faz no máximo um pedido
 por hora (de 5 em 5 minutos até chegarem os primeiros dados) e no máximo 8 por
@@ -108,12 +119,16 @@ traz, num só pedido, a previsão hora a hora das 12 h seguintes de ondulação
 principal, temperatura da água e do ar, vento e rajada, e o mostrador mostra
 sempre a hora atual. Se a resposta não couber na memória do serviço em segundo
 plano, os pedidos seguintes passam a 6 h. Os dados ficam
-guardados no relógio: sem telemóvel mantêm-se os últimos, e um `!` a seguir
+guardados no relógio e mostram-se sempre os últimos, mesmo sem telemóvel ou
+depois de mudar de posição (até o serviço os renovar); um `!` a seguir
 ao período indica dados de mar com mais de 8 horas. Com a chave recusada
 aparece `KEY?`; com o limite diário atingido, `QUOTA`. Enquanto não houver
 marés, a mesma linha diz porquê: `GPS?` (sem posição), `ERRO n` (último erro
 de rede ou do servidor) ou `A PEDIR`. Os dados chegam por partes: primeiro as
-marés e, uns 5 minutos depois, o mar.
+marés e, uns 5 minutos depois, o mar. Ao arrancar o mostrador ou mudar as
+definições, o primeiro pedido sai logo (ou assim que passarem os 5 minutos
+mínimos da Garmin entre eventos). Sem ligação ao telemóvel, o pedido não conta
+para o limite e volta a tentar-se no evento seguinte.
 
 ## Recursos gráficos
 
