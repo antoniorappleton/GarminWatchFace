@@ -13,7 +13,7 @@ por `tools/gen_assets.py`.
   da posição dos minutos passa a ser os minutos, em grande e invertido (o 120
   passa a **20**). Os minutos arredondam à marca de 5 em 5 mais próxima; se
   calharem na posição da hora, vão para a vizinha. Ao centro:
-  a data e dois campos à escolha, por omissão o próximo evento do calendário
+  a data, entre dois campos à escolha, por omissão o próximo evento do calendário
   e os passos do dia. A janela superior fica sem
   dados: as marcas, o 030 e o 060, a hora e os minutos veem-se através dela. O tema automático troca às 06:00 e às 18:00 (hora
   local) e pode ser claro de dia e escuro de noite, ou o inverso.
@@ -25,7 +25,7 @@ por `tools/gen_assets.py`.
   Sem previsão da Stormglass, a janela usa o vento do Garmin Weather. O ecrã é
   fixo: não tem campos configuráveis. Valores em falta aparecem como `--`.
 - **Zulu** — digital, tema claro, escuro ou automático, com dois campos (por
-  omissão altitude e pressão), DTG em UTC, janela com dois dados e serra por
+  omissão altitude e pressão), DTG em UTC com dia e HHMMZ do mesmo tamanho e lettering stencil, janela com dois dados e serra por
   cima da assinatura.
 
 ## Personalizar
@@ -49,7 +49,7 @@ carregar passa à seguinte.
 
 **Navy**
 
-- **Navy: campo do meio** e **Navy: campo de baixo** — as duas linhas por baixo
+- **Navy: campo de cima** e **Navy: campo de baixo** — as duas linhas acima e abaixo
   da data. Opções: calendário, passos, bateria, temperatura, chuva, vento,
   altitude, pressão, nascer do sol, pôr do sol, lua, azimute, coordenadas ou
   sem dados. Por omissão: calendário e passos. Os campos sem ícone próprio
@@ -184,3 +184,10 @@ monkeyc -e -r -f monkey.jungle -y C:\caminho\para\developer_key -o bin\TaticoNav
 ```
 
 Não inclua a chave privada de programador no repositório.
+
+## Nova publicação — 2 de dezembro de 2026
+
+A nova app usa o ID `fc2b4fe662994f949586ff65c61b4ffb`. Manter este ID em todas as suas atualizações.
+A chave configurada para este projeto está em `C:\Users\Antonio.Appleton\Tools\garmin-key\developer_key`; não usar a chave diferente da pasta OneDrive. Guardar uma cópia segura da chave fora do repositório.
+
+O pacote inicial desta publicação é `bin/TaticoNavy-new-app-20261202.iq`. Submeter como nova app, não como atualização da publicação anterior.

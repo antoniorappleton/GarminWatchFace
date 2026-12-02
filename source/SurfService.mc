@@ -234,8 +234,10 @@ class SurfService extends System.ServiceDelegate {
             for (var i = 0; i < list.size() && out.size() < 16; i++) {
                 var e = list[i];
                 var t = e instanceof Dictionary ? parseTime(e["time"]) : null;
-                if (t != null && e["height"] != null) {
-                    out.add([t, e["height"].toFloat(), "high".equals(e["type"]) ? 1 : 0]);
+                // Só alturas numéricas: um null no gráfico fecharia o mostrador.
+                var h = t != null ? num(e["height"]) : null;
+                if (h != null) {
+                    out.add([t, h, "high".equals(e["type"]) ? 1 : 0]);
                 }
             }
             list = null;
@@ -284,19 +286,35 @@ class SurfService extends System.ServiceDelegate {
     // Cada parâmetro vem como {"sg": valor}.
     private function sg(hour as Dictionary, name as String) {
         var v = hour[name];
-        return (v instanceof Dictionary && v["sg"] != null) ? v["sg"].toFloat() : null;
+        return v instanceof Dictionary ? num(v["sg"]) : null;
     }
 
-    // "2026-11-16 14:32:00+00:00" ou "2026-11-16T14:32:00+00:00" (sempre UTC) -> segundos.
+    // Número vindo da rede como Float, ou null se não for número finito.
+    private function num(v) {
+        if (v instanceof Number || v instanceof Float || v instanceof Double || v instanceof Long) {
+            var f = v.toFloat();
+            return (f == f && f.abs() < 100000) ? f : null;  // f != f: NaN
+        }
+        return null;
+    }
+
+    // "2026-11-16 14:32:00+00:00" ou "2026-11-16T14:32:00+00:00" (sempre UTC) -> segundos;
+    // null se a data não for válida.
     private function parseTime(s) {
         if (!(s instanceof String) || s.length() < 19) {
             return null;
         }
-        return Gregorian.moment({
-            :year => s.substring(0, 4).toNumber(), :month => s.substring(5, 7).toNumber(),
-            :day => s.substring(8, 10).toNumber(), :hour => s.substring(11, 13).toNumber(),
-            :minute => s.substring(14, 16).toNumber(), :second => s.substring(17, 19).toNumber()
-        }).value();
+        var p = [s.substring(0, 4).toNumber(), s.substring(5, 7).toNumber(),
+            s.substring(8, 10).toNumber(), s.substring(11, 13).toNumber(),
+            s.substring(14, 16).toNumber(), s.substring(17, 19).toNumber()];
+        var max = [2100, 12, 31, 23, 59, 59];
+        for (var i = 0; i < p.size(); i++) {
+            if (p[i] == null || p[i] < (i == 0 ? 2000 : (i < 3 ? 1 : 0)) || p[i] > max[i]) {
+                return null;
+            }
+        }
+        return Gregorian.moment({:year => p[0], :month => p[1], :day => p[2],
+            :hour => p[3], :minute => p[4], :second => p[5]}).value();
     }
 }
 
@@ -340,6 +358,21 @@ function surfStore(data) as Void {
         }
     }
     surfSchedule(false);
+}
+
+// Pedidos enviados no dia UTC atual (lado do mostrador; ver SurfService.todayLog).
+function surfSentToday() as Number {
+    var log = Application.Storage.getValue("sgLog");
+    var day = Time.now().value() / 86400;
+    var n = 0;
+    if (log instanceof Array) {
+        for (var i = 0; i < log.size(); i++) {
+            if (log[i] instanceof Number && log[i] / 86400 == day) {
+                n++;
+            }
+        }
+    }
+    return n;
 }
 
 // Definições mudadas (no relógio ou no telemóvel). Trocar de mostrador, tema, etc.
@@ -401,7 +434,13 @@ function surfSchedule(kick as Boolean) as Void {
             return;
         }
     }
+    // De 5 em 5 min só enquanto um pedido pode mesmo sair: faltam dados, há posição,
+    // sem erro (chave, quota ou rede/sem telemóvel) e com pedidos livres hoje.
+    // Nos outros casos, de hora a hora: poupa a bateria do relógio.
     var fast = Application.Storage.getValue("sgErr") == null
+        && Application.Storage.getValue("sgNet") == null
+        && (surfSpot() != null || Application.Storage.getValue("loc") != null)
+        && surfSentToday() < SG_MAX_PER_DAY
         && (Application.Storage.getValue("sgTides") == null || Application.Storage.getValue("sgSea") == null);
     var every = fast ? 300 : 3600;
     if (!(current instanceof Time.Duration) || current.value() != every) {

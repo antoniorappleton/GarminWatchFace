@@ -61,6 +61,27 @@ def text_font(name, size, chars, degree=None):
     return name, asc + desc, asc, glyphs
 
 
+def stencil_font(name, size, chars, large=False):
+    """Stencil bitmap: condensed capitals with open bridges, no antialiasing."""
+    _, lh, base, glyphs = text_font(name, size, chars)
+    result = []
+    for code, mask, xo, yo, adv in glyphs:
+        mask = mask.copy()
+        if large:
+            mask = np.array(Image.fromarray(mask).resize((18, 34), Image.Resampling.NEAREST))
+            xo, yo, adv = 0, 0, 21
+        if chr(code).isalnum() and mask.any():
+            h, w = mask.shape
+            cut = 2 if large else 1
+            # A horizontal bridge splits the heavy stems; preserve tiny glyphs.
+            if h >= 6:
+                mask[h // 2:h // 2 + cut, :] = False
+            if large and chr(code) in "0689":
+                mask[:h // 2, w // 2:w // 2 + cut] = False
+        result.append((code, mask, xo, yo, adv))
+    return name, 34 if large else lh, 34 if large else base, result
+
+
 def checker(glyphs):
     """Dígitos em xadrez, nas duas paridades: '0'-'9' para origem (x + y) par, 'a'-'j' para ímpar.
     Assim o xadrez fica sempre alinhado ao ecrã, seja qual for a posição do dígito."""
@@ -265,3 +286,11 @@ if __name__ == "__main__":
     write_font(name, lh, base, checker(glyphs))
     write_font(*icon_font())
     write_font(*ring_font())
+    name, lh, base, glyphs = stencil_font("stencil34", 46, DIGITS + "Z", large=True)
+    # Keep solid time digits; map checkerboard day digits to A-J / a-j.
+    day_glyphs = checker(glyphs[:10])
+    day_glyphs = [(code + 17 if ord("0") <= code <= ord("9") else code,
+                   mask, xo, yo, adv) for code, mask, xo, yo, adv in day_glyphs]
+    write_font(name, lh, base, glyphs + day_glyphs)
+    for size in (9, 13, 17):
+        write_font(*stencil_font(f"stencil{size}", size, TEXT + "°"))

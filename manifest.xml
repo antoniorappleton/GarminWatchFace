@@ -2,7 +2,7 @@
 <!-- Appleton Labs — Tático Navy (mostrador para Garmin Instinct 3 Solar) -->
 <iq:manifest version="3" xmlns:iq="http://www.garmin.com/xml/connectiq">
     <iq:application
-        id="b9ee178f08d1486ea10bb5286a3ded74"
+        id="fc2b4fe662994f949586ff65c61b4ffb"
         type="watchface"
         name="@Strings.AppName"
         entry="TaticoNavyApp"

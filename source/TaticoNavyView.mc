@@ -54,7 +54,7 @@ class TaticoNavyView extends WatchUi.WatchFace {
     private var _bubbleB = 3;
     private var _fieldA = 0;    // campos do Zulu
     private var _fieldB = 1;
-    private var _navyA = 25;    // campos do Navy: linha do meio e linha de baixo
+    private var _navyA = 25;    // campos do Navy: acima e abaixo da data
     private var _navyB = 26;
 
     private var _f9 = null;
@@ -139,7 +139,7 @@ class TaticoNavyView extends WatchUi.WatchFace {
         _pressureUnit = setting("PressureUnit", 1);
         _speedUnit = setting("SpeedUnit", 1);
         var bubbleFields = [2, 3, 4, 7, 18, 0, 8, 13];
-        // Navy: as duas linhas por baixo da data; Zulu: janela e dois campos.
+        // Navy: as duas linhas acima e abaixo da data; Zulu: janela e dois campos.
         // O Surf é fixo.
         var navyFields = [25, 26, 18, 2, 3, 4, 0, 1, 5, 6, 7, 8, 10, 9];
         _navyA = navyFields[setting("NavyField1", 13)];
@@ -160,8 +160,7 @@ class TaticoNavyView extends WatchUi.WatchFace {
             return;  // ainda sem onLayout
         }
         if (_style == 1) {
-            _f28 = WatchUi.loadResource(Rez.Fonts.F28);
-            _f46 = WatchUi.loadResource(Rez.Fonts.F46);
+            _f46 = WatchUi.loadResource(Rez.Fonts.Stencil34);
             return;
         }
         if (_style == 2) {
@@ -254,14 +253,11 @@ class TaticoNavyView extends WatchUi.WatchFace {
             outlined(dc, (177 - dc.getTextWidthInPixels("appleton", _f9)) / 2, 31, _f9, "appleton");
         }
 
-        // Centro: data e, entre dois traços, os dois campos escolhidos
-        // (por omissão, próximo evento do calendário e passos).
+        // Data no centro; os dois campos mantêm as escolhas do utilizador.
+        drawNavyField(dc, 53, 65, _navyA);
         var date = value(27);
-        outlined(dc, (177 - dc.getTextWidthInPixels(date, _f13)) / 2, 63, _f13, date);  // livre da subjanela
-        dc.fillRectangle(41, 81, 95, 1);
-        drawNavyField(dc, 89, 101, _navyA);  // até 101 px: livre do 21 e do 15 da tarde
-        dc.fillRectangle(41, 110, 95, 1);
-        drawNavyField(dc, 121, 95, _navyB);  // até 95 px: livre do 120 e do 240
+        outlined(dc, (177 - dc.getTextWidthInPixels(date, _f13)) / 2, 79, _f13, date);
+        drawNavyField(dc, 113, 95, _navyB);
     }
 
     // Campo do Navy centrado, com contorno: 13 px, ou 9 px (3 px mais abaixo)
@@ -324,24 +320,19 @@ class TaticoNavyView extends WatchUi.WatchFace {
         dc.setColor(_fg, Graphics.COLOR_TRANSPARENT);
         drawZuluField(dc, 46, _fieldA);
         drawZuluField(dc, 88, _fieldB);
-        dc.fillRectangle(8, 68, 101, 1);
-        dc.fillRectangle(4, 117, 168, 1);
 
         if (_showDTG) {
-            // Dia em xadrez: o conjunto de dígitos depende da paridade da posição.
+            // Dia e HHMMZ com a mesma altura de 34 px e pontes stencil.
+            // 7 glifos de 21 px, mais 7 px entre a data e a hora: 154 px.
+            // Xadrez alinhado ao ecrã: dia cinzento, hora sólida nos dois temas.
             var day = value(14);
-            for (var i = 0; i < 2; i++) {
-                var digit = day.substring(i, i + 1);
-                if (i == 0) {
-                    digit = ((digit.toNumber() + 97).toChar()).toString();
-                }
-                text(dc, 13 + 29 * i, 66, _f46, digit);
+            for (var i = 0; i < day.length(); i++) {
+                var x = 12 + 21 * i;
+                var first = (x + 77) % 2 == 1 ? 65 : 97;
+                var digit = (first + day.substring(i, i + 1).toNumber()).toChar().toString();
+                text(dc, x, 77, _f46, digit);
             }
-            // HHMMZ: avanço de 17,5 px, arredondado letra a letra.
-            var time = value(15);
-            for (var i = 0; i < time.length(); i++) {
-                text(dc, 76 + (35 * i + 1) / 2, 83, _f28, time.substring(i, i + 1));
-            }
+            text(dc, 61, 77, _f46, value(15));
         }
 
         if (_showCoordinates) {
