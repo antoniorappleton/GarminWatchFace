@@ -87,7 +87,7 @@ function settingDefs() {
         Rez.Strings.None];
     var bubbleFields = [Rez.Strings.FieldTemp, Rez.Strings.FieldRain, Rez.Strings.FieldWind,
         Rez.Strings.FieldMoon, Rez.Strings.FieldBattery, Rez.Strings.FieldAlt,
-        Rez.Strings.FieldAzimuth, Rez.Strings.FieldCardinal];
+        Rez.Strings.FieldAzimuth, Rez.Strings.FieldCardinal, Rez.Strings.None];
     var fields = [Rez.Strings.FieldAlt, Rez.Strings.FieldPressure, Rez.Strings.FieldTemp,
         Rez.Strings.FieldRain, Rez.Strings.FieldWind, Rez.Strings.FieldSunrise,
         Rez.Strings.FieldSunset, Rez.Strings.FieldMoon, Rez.Strings.FieldAzimuth, Rez.Strings.None];

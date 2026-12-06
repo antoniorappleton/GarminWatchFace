@@ -66,7 +66,7 @@ carregar passa à seguinte.
 **Zulu**
 
 - **Zulu: janela, linha 1/2** — dados da janela superior: temperatura, chuva,
-  vento, lua, bateria, altitude, azimute ou rumo cardinal.
+  vento, lua, bateria, altitude, azimute, rumo cardinal ou sem dados.
 - **Zulu: campo esquerdo/direito** — altitude, pressão, temperatura, chuva,
   vento, nascer ou pôr do sol, lua, azimute ou sem dados.
 - **Zulu: mostrar DTG UTC** e **Zulu: mostrar coordenadas**.
@@ -185,9 +185,13 @@ monkeyc -e -r -f monkey.jungle -y C:\caminho\para\developer_key -o bin\TaticoNav
 
 Não inclua a chave privada de programador no repositório.
 
-## Nova publicação — 2 de dezembro de 2026
+## Publicação atual — 6 de dezembro de 2026
 
-A nova app usa o ID `fc2b4fe662994f949586ff65c61b4ffb`. Manter este ID em todas as suas atualizações.
-A chave configurada para este projeto está em `C:\Users\Antonio.Appleton\Tools\garmin-key\developer_key`; não usar a chave diferente da pasta OneDrive. Guardar uma cópia segura da chave fora do repositório.
+A app da loja usa o ID `bb6ce6da46614968a877731dcc30a18d`, assinada com a chave
+partilhada no OneDrive: `OneDrive\ProgramingCourse\GarminKey\developer_key`.
+Usar este ID e esta chave em todas as atualizações, em qualquer computador
+("Upload New Version" na página desta app).
 
-O pacote inicial desta publicação é `bin/TaticoNavy-new-app-20261202.iq`. Submeter como nova app, não como atualização da publicação anterior.
+Publicações anteriores, já sem uso: `8652d79c…` (6 de dezembro, ID ocupado), `fc2b4fe6…` (2 de dezembro, chave só no outro
+computador, em `C:\Users\Antonio.Appleton\Tools\garmin-key`), `b9ee178f…`,
+`47573a5a…` e anteriores.

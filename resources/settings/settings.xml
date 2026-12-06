@@ -66,6 +66,7 @@
             <listEntry value="5">@Strings.FieldAlt</listEntry>
             <listEntry value="6">@Strings.FieldAzimuth</listEntry>
             <listEntry value="7">@Strings.FieldCardinal</listEntry>
+            <listEntry value="8">@Strings.None</listEntry>
         </settingConfig>
     </setting>
     <setting propertyKey="@Properties.ZuluBubble2" title="@Strings.ZuluBubble2Title">
@@ -78,6 +79,7 @@
             <listEntry value="5">@Strings.FieldAlt</listEntry>
             <listEntry value="6">@Strings.FieldAzimuth</listEntry>
             <listEntry value="7">@Strings.FieldCardinal</listEntry>
+            <listEntry value="8">@Strings.None</listEntry>
         </settingConfig>
     </setting>
     <setting propertyKey="@Properties.ZuluField1" title="@Strings.ZuluField1Title">

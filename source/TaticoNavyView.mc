@@ -138,14 +138,14 @@ class TaticoNavyView extends WatchUi.WatchFace {
         _altitudeUnit = setting("AltitudeUnit", 2);
         _pressureUnit = setting("PressureUnit", 1);
         _speedUnit = setting("SpeedUnit", 1);
-        var bubbleFields = [2, 3, 4, 7, 18, 0, 8, 13];
+        var bubbleFields = [2, 3, 4, 7, 18, 0, 8, 13, 9];
         // Navy: as duas linhas acima e abaixo da data; Zulu: janela e dois campos.
         // O Surf é fixo.
         var navyFields = [25, 26, 18, 2, 3, 4, 0, 1, 5, 6, 7, 8, 10, 9];
         _navyA = navyFields[setting("NavyField1", 13)];
         _navyB = navyFields[setting("NavyField2", 13)];
-        _bubbleA = bubbleFields[setting("ZuluBubble1", 7)];
-        _bubbleB = bubbleFields[setting("ZuluBubble2", 7)];
+        _bubbleA = bubbleFields[setting("ZuluBubble1", 8)];
+        _bubbleB = bubbleFields[setting("ZuluBubble2", 8)];
         _fieldA = setting("ZuluField1", 9);
         _fieldB = setting("ZuluField2", 9);
         _hasKey = surfKey() != null;
@@ -182,6 +182,8 @@ class TaticoNavyView extends WatchUi.WatchFace {
             _cond = null;  // só em testes: relógio sem meteorologia
         }
         _info = Activity.getActivityInfo();
+        var count = System.getDeviceSettings().notificationCount;
+        _notify = count != null && count > 0;
         // De 5 em 5 min, confirma que o serviço do Surf continua agendado
         // (repõe o intervalo depois de um evento imediato que não devolveu dados).
         var t = Time.now().value();
@@ -225,10 +227,7 @@ class TaticoNavyView extends WatchUi.WatchFace {
         // Nas 12h, triângulo no lugar da marca grossa (13 px de base, ponta para fora).
         dc.setColor(_bg, Graphics.COLOR_TRANSPARENT);
         dc.fillRectangle(84, 0, 9, 16);
-        dc.setColor(_fg, Graphics.COLOR_TRANSPARENT);
-        for (var r = 0; r < 13; r++) {
-            dc.fillRectangle(88 - r / 2, 2 + r, 2 * (r / 2) + 1, 1);
-        }
+        drawTriangle(dc, blinkOff());
 
         // Sem ponteiros: o anel só tem azimutes, e o da posição da hora passa a
         // ser a hora (17 às 17h, 5 às 5h) e o da posição dos minutos passa a ser
@@ -247,6 +246,7 @@ class TaticoNavyView extends WatchUi.WatchFace {
             }
             centered(dc, _numerals[p * 2], _numerals[p * 2 + 1], _f9, (p * 30).format("%03d"));
         }
+        _minAtTop = minPos == 0;  // a caixa dos minutos tapa o triângulo
         drawBigHour(dc, _bigAt[hourPos * 2], _bigAt[hourPos * 2 + 1], hour);
         drawBigMinutes(dc, _bigAt[minPos * 2], _bigAt[minPos * 2 + 1], min);
         if (_showSignature) {
@@ -258,6 +258,21 @@ class TaticoNavyView extends WatchUi.WatchFace {
         var date = value(27);
         outlined(dc, (177 - dc.getTextWidthInPixels(date, _f13)) / 2, 79, _f13, date);
         drawNavyField(dc, 113, 95, _navyB);
+    }
+
+    // Triângulo das 12h: cheio, ou só o contorno na fase apagada do sinal de
+    // notificações. Desenha só a sua própria área (13 linhas a partir de y = 2).
+    private function drawTriangle(dc as Dc, hollow) as Void {
+        for (var r = 0; r < 13; r++) {
+            var w = 2 * (r / 2) + 1;
+            dc.setColor(_fg, Graphics.COLOR_TRANSPARENT);
+            dc.fillRectangle(88 - r / 2, 2 + r, w, 1);
+            if (hollow && r > 0 && r < 12 && w > 2) {
+                dc.setColor(_bg, Graphics.COLOR_TRANSPARENT);
+                dc.fillRectangle(89 - r / 2, 2 + r, w - 2, 1);
+            }
+        }
+        dc.setColor(_fg, Graphics.COLOR_TRANSPARENT);
     }
 
     // Campo do Navy centrado, com contorno: 13 px, ou 9 px (3 px mais abaixo)
@@ -340,7 +355,54 @@ class TaticoNavyView extends WatchUi.WatchFace {
         }
         if (_showSignature) {
             text(dc, 60, 139, _icons, "m");
+            if (blinkOff()) {
+                drawSun(dc, false);
+            }
             text(dc, 67, 158, _f9, "appleton");
+        }
+    }
+
+    // Sol da serra (colunas 49–55, linhas 0–6 do ícone "m"): aceso ou apagado,
+    // para o sinal de notificações. Nessa caixa o ícone só tem o sol.
+    private function drawSun(dc as Dc, on) as Void {
+        dc.setColor(_bg, Graphics.COLOR_TRANSPARENT);
+        dc.fillRectangle(109, 139, 7, 7);
+        dc.setColor(_fg, Graphics.COLOR_TRANSPARENT);
+        if (on) {
+            dc.setClip(109, 139, 7, 7);
+            text(dc, 60, 139, _icons, "m");
+            dc.clearClip();
+        }
+    }
+
+    // ---------- Sinal de notificações ----------
+    //
+    // Com notificações por ver, o triângulo das 12h (Navy) e o sol da serra
+    // (Zulu) piscam: apagados nos segundos ímpares. O relógio só diz quantas
+    // notificações tem; o sinal para quando a lista fica vazia.
+    // Em repouso, onUpdate só corre de minuto a minuto; onPartialUpdate
+    // redesenha só o triângulo ou o sol a cada segundo.
+
+    private var _notify = false;
+    private var _minAtTop = false;  // Navy: minutos nas 12h, por cima do triângulo
+
+    private function blinkOff() as Boolean {
+        return _notify && System.getClockTime().sec % 2 == 1;
+    }
+
+    function onPartialUpdate(dc as Dc) as Void {
+        if (!_notify || _f9 == null) {
+            return;
+        }
+        var off = System.getClockTime().sec % 2 == 1;
+        if (_style == 0 && !_minAtTop) {
+            dc.setClip(82, 2, 13, 12);  // linhas 0–11 do triângulo; a base fica
+            drawTriangle(dc, off);       // (por baixo há o contorno da hora)
+            dc.clearClip();
+        } else if (_style == 1 && _showSignature) {
+            dc.setClip(109, 139, 7, 7);
+            drawSun(dc, !off);
+            dc.clearClip();
         }
     }
 
@@ -787,6 +849,16 @@ class TaticoNavyView extends WatchUi.WatchFace {
         dc.setColor(_bg, Graphics.COLOR_TRANSPARENT);
 
         // Linha 1: fonte de 17 px, descendo de tamanho se não couber no círculo.
+        // "Sem dados" (9) deixa a linha vazia.
+        if (_bubbleA != 9) {
+            drawBubbleTop(dc, cx);
+        }
+        if (_bubbleB != 9) {
+            drawBubbleBottom(dc, cx);
+        }
+    }
+
+    private function drawBubbleTop(dc as Dc, cx) as Void {
         var top = fieldText(_bubbleA);
         var icon = fieldIcon(_bubbleA);
         if (iconTextWidth(dc, _f17, top, icon) <= 48) {
@@ -796,9 +868,12 @@ class TaticoNavyView extends WatchUi.WatchFace {
         } else {
             iconText(dc, cx, _sy + 16, _f9, top, icon);
         }
-        // Linha 2: 13 px, ou 9 px se não couber.
+    }
+
+    // Linha 2: 13 px, ou 9 px se não couber.
+    private function drawBubbleBottom(dc as Dc, cx) as Void {
         var bottom = fieldText(_bubbleB);
-        icon = fieldIcon(_bubbleB);
+        var icon = fieldIcon(_bubbleB);
         if (iconTextWidth(dc, _f13, bottom, icon) <= 54) {
             iconText(dc, cx, _sy + 34, _f13, bottom, icon);
         } else {
