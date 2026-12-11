@@ -27,6 +27,12 @@ por `tools/gen_assets.py`.
 - **Zulu** — digital, tema claro, escuro ou automático, com dois campos (por
   omissão altitude e pressão), DTG em UTC com dia e HHMMZ do mesmo tamanho e lettering stencil, janela com dois dados e serra por
   cima da assinatura.
+- **Stencil** — digital minimalista, tema claro, escuro ou automático: só a
+  hora (`HH:MM` em 24 h; sem zero à esquerda e sem AM/PM em 12 h, conforme o
+  relógio), a data na janela superior (dia da semana, dia e mês, num disco
+  invertido) e `appleton`, sempre visível. Não lê sensores nem meteorologia e
+  carrega só as suas quatro fontes. Hora e data em Stardos Stencil Bold, com
+  algarismos de largura fixa; `appleton` em Barlow Condensed SemiBold.
 
 ## Personalizar
 
@@ -39,7 +45,7 @@ carregar passa à seguinte.
 
 **Todos os mostradores**
 
-- **Mostrador** — Navy analógico, Zulu digital ou Surf.
+- **Mostrador** — Navy analógico, Zulu digital, Surf ou Stencil digital.
 - **Tema** — automático (claro de dia, escuro de noite), claro, escuro ou
   automático invertido (escuro de dia). O dia vai das 06:00 às 17:59.
 - **Mostrar assinatura** — o `appleton` (e, no Zulu, a serra).
@@ -141,6 +147,13 @@ python tools\gen_assets.py
 O gerador requer Pillow e NumPy. A fonte DejaVu Sans Condensed Bold incluída em
 `tools` é usada apenas para produzir os glifos bitmap.
 
+As fontes do Stencil vêm de `tools/fonts` (Google Fonts, licença SIL Open Font
+License 1.1; o texto de cada licença está ao lado, em `OFL-*.txt`): Stardos
+Stencil Bold (hora, dia, dia da semana e mês) e Barlow Condensed SemiBold
+(`appleton`). O gerador escolhe o maior tamanho da hora em que a pior das 1440
+horas cabe em 168 px (65 px com o Stardos). Para usar o Black Ops One, também
+incluído, basta mudar `STENCIL_TTF` em `tools/gen_assets.py`.
+
 ## Loja Connect IQ
 
 `store/` tem as imagens da loja: ícone de 500 × 500 (`icon-500.png`), destaque
@@ -166,11 +179,13 @@ Estas builds usam dados fixos; Navy (claro e escuro) mostra 10:07 de segunda,
 16 de novembro, com reunião às 14:30 e 8 432 passos, e
 Surf (escuro e claro) mostra segunda, 16 de novembro, às 16:33, com ondulação
 de 1.9 m a subir e 12 s, vento de NO a 12-18 KT, ar a 19°, baixa-mar às 20:45 e preia-mar às 02:57. Zulu também está
-disponível nos dois temas:
+disponível nos dois temas, e o Stencil (sexta, 11 de dezembro, 21:10) também:
 
 ```powershell
 .\tools\run_design_simulator.ps1 -DeveloperKey "C:\caminho\para\developer_key" -Variant ZuluLight
 .\tools\run_design_simulator.ps1 -DeveloperKey "C:\caminho\para\developer_key" -Variant ZuluDark
+.\tools\run_design_simulator.ps1 -DeveloperKey "C:\caminho\para\developer_key" -Variant StencilDark
+.\tools\run_design_simulator.ps1 -DeveloperKey "C:\caminho\para\developer_key" -Variant StencilLight
 ```
 
 As variantes de demonstração usam um ID Connect IQ de teste separado. O ID de

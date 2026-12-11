@@ -42,7 +42,7 @@ class TaticoNavyApp extends Application.AppBase {
         var menu = new WatchUi.Menu2({:title => Rez.Strings.AppName});
         var defs = settingDefs();
         var style = Application.Properties.getValue("Style");
-        var bit = 1 << ((style instanceof Number && style >= 0 && style <= 2) ? style : 0);
+        var bit = 1 << ((style instanceof Number && style >= 0 && style <= 3) ? style : 0);
         for (var i = 0; i < defs.size(); i++) {
             if ((defs[i][4] & bit) == 0) {
                 continue;
@@ -74,7 +74,7 @@ class TaticoNavyApp extends Application.AppBase {
 }
 
 // Definições do menu do relógio: [chave, título, nomes das opções, interruptor,
-// mostradores onde contam (1 Navy, 2 Zulu, 4 Surf)]. A chave e a praia do
+// mostradores onde contam (1 Navy, 2 Zulu, 4 Surf, 8 Stencil)]. A chave e a praia do
 // Surf são texto: só na app Connect IQ do telemóvel.
 function settingDefs() {
     var themes = [Rez.Strings.ThemeAuto, Rez.Strings.ThemeLight, Rez.Strings.ThemeDark,
@@ -93,8 +93,8 @@ function settingDefs() {
         Rez.Strings.FieldSunset, Rez.Strings.FieldMoon, Rez.Strings.FieldAzimuth, Rez.Strings.None];
     return [
         ["Style", Rez.Strings.StyleTitle, [Rez.Strings.StyleNavy, Rez.Strings.StyleZulu,
-            Rez.Strings.StyleSurf], false, 7],
-        ["Theme", Rez.Strings.ThemeTitle, themes, false, 7],
+            Rez.Strings.StyleSurf, Rez.Strings.StyleStencil], false, 15],
+        ["Theme", Rez.Strings.ThemeTitle, themes, false, 15],
         ["ShowSignature", Rez.Strings.ShowSignatureTitle, [], true, 7],
         ["NavyField1", Rez.Strings.NavyField1Title, navyFields, false, 1],
         ["NavyField2", Rez.Strings.NavyField2Title, navyFields, false, 1],

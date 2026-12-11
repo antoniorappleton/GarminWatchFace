@@ -3,7 +3,7 @@
 Uso:  python tools/store_images.py <pasta com as capturas>
 A pasta tem as capturas da janela do simulador (Instinct 3 Solar, escala 1:1)
 com os nomes navy-light.png, navy-dark.png, zulu-light.png, zulu-dark.png,
-surf.png e surf-light.png (variantes de demonstração, test-*.jungle).
+surf.png, surf-light.png, stencil-dark.png e stencil-light.png (variantes de demonstração, test-*.jungle).
 
 Saída em store/:
   icon-500.png          ícone da loja, 500 x 500 (10 px de margem)
@@ -27,7 +27,8 @@ SQUARE = (10, 186)
 CIRCLE = (98, 98, 99.5)
 LENS = (154, 44, 37)
 
-VARIANTS = ["navy-light", "navy-dark", "zulu-light", "zulu-dark", "surf", "surf-light"]
+VARIANTS = ["navy-light", "navy-dark", "zulu-light", "zulu-dark", "surf", "surf-light",
+            "stencil-dark", "stencil-light"]
 
 
 def shape(n, grow, origin=0.0):

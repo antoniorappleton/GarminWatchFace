@@ -15,7 +15,7 @@ import Toybox.Weather;
 
 // Tático Navy — mostradores táticos para o Instinct 3 Solar (176 x 176 px, 1 bit).
 //
-// Três estilos, escolhidos nas definições:
+// Quatro estilos, escolhidos nas definições:
 //   0 Navy  analógico, claro ou escuro: data e dois campos ao centro
 //           (por omissão, próximo evento e passos);
 //           sem ponteiros: anel de azimutes com a hora e os minutos em grande;
@@ -23,6 +23,8 @@ import Toybox.Weather;
 //   1 Zulu  digital, claro ou escuro
 //   2 Surf  digital, claro ou escuro: ondulação, gráfico da maré, água,
 //           pôr do sol e vento na subjanela
+//   3 Stencil  digital minimalista, claro ou escuro: só a hora, a data
+//           (na subjanela) e "appleton"
 //
 // As posições do Navy e do Zulu são as da folha de design (tatico-navy-folha.png),
 // píxel a píxel; as do Surf, as da tabela do estilo Surf (ecrã de 176 px).
@@ -68,6 +70,22 @@ class TaticoNavyView extends WatchUi.WatchFace {
 
     private var _sx = 113;      // canto da caixa da subjanela (62 x 62 px)
     private var _sy = 7;
+    private var _laidOut = false;
+
+    // Stencil: fontes, disco da subjanela e textos já feitos (mudam uma vez por minuto).
+    private var _stHour = null;
+    private var _stDay = null;
+    private var _stSmall = null;
+    private var _stBrand = null;
+    private var _stCx = 141;    // reserva se getSubscreen() devolver null
+    private var _stCy = 41;
+    private var _stR = 29;
+    private var _stKey = -1;    // minuto do dia (+ 1440 em 12 h) dos textos guardados
+    private var _stDate = -1;   // dia dos textos da data
+    private var _stTime = "";
+    private var _stWeekday = "";
+    private var _stMday = "";
+    private var _stMonth = "";
 
     private var _cond = null;   // meteorologia e atividade, lidas uma vez por atualização
     private var _info = null;
@@ -94,18 +112,29 @@ class TaticoNavyView extends WatchUi.WatchFace {
     }
 
     function onLayout(dc as Dc) as Void {
-        _f9 = WatchUi.loadResource(Rez.Fonts.F9);
-        _f13 = WatchUi.loadResource(Rez.Fonts.F13);
-        _f17 = WatchUi.loadResource(Rez.Fonts.F17);
-        _icons = WatchUi.loadResource(Rez.Fonts.Icons);
         if (WatchUi has :getSubscreen) {
             var sub = WatchUi.getSubscreen();
+            if (demoValue(34, 3, false) == true) {
+                sub = null;  // só em testes: relógio sem subjanela
+            }
             if (sub != null) {
                 _sx = sub.x;
                 _sy = sub.y;
+                _stR = (sub.width < sub.height ? sub.width : sub.height) / 2;
+                _stCx = sub.x + sub.width / 2;
+                _stCy = sub.y + sub.height / 2;
             }
         }
+        _laidOut = true;
         loadSettings();
+    }
+
+    function onShow() as Void {
+        WatchUi.requestUpdate();
+    }
+
+    function onExitSleep() as Void {
+        WatchUi.requestUpdate();
     }
 
     // Nos temas automáticos o dia vai das 06:00 às 17:59, hora local.
@@ -119,7 +148,7 @@ class TaticoNavyView extends WatchUi.WatchFace {
 
     // Lê as definições e carrega só as fontes do estilo ativo (a memória é curta).
     function loadSettings() as Void {
-        _style = setting("Style", 2);
+        _style = setting("Style", 3);
         var demo = demoValue(-1, 0, false);
         if (demo != null) {
             _style = demo;
@@ -156,9 +185,31 @@ class TaticoNavyView extends WatchUi.WatchFace {
         _f28 = null;
         _f46 = null;
         _f22 = null;
-        if (_f9 == null) {
+        _f9 = null;
+        _f13 = null;
+        _f17 = null;
+        _icons = null;
+        _stHour = null;
+        _stDay = null;
+        _stSmall = null;
+        _stBrand = null;
+        _stKey = -1;
+        _stDate = -1;
+        if (!_laidOut) {
             return;  // ainda sem onLayout
         }
+        if (_style == 3) {
+            // Stencil: só as suas quatro fontes; as dos outros estilos ficam por carregar.
+            _stHour = WatchUi.loadResource(Rez.Fonts.StHour);
+            _stDay = WatchUi.loadResource(Rez.Fonts.StDay);
+            _stSmall = WatchUi.loadResource(Rez.Fonts.StSmall);
+            _stBrand = WatchUi.loadResource(Rez.Fonts.StBrand);
+            return;
+        }
+        _f9 = WatchUi.loadResource(Rez.Fonts.F9);
+        _f13 = WatchUi.loadResource(Rez.Fonts.F13);
+        _f17 = WatchUi.loadResource(Rez.Fonts.F17);
+        _icons = WatchUi.loadResource(Rez.Fonts.Icons);
         if (_style == 1) {
             _f46 = WatchUi.loadResource(Rez.Fonts.Stencil34);
             return;
@@ -177,13 +228,6 @@ class TaticoNavyView extends WatchUi.WatchFace {
         if (_theme == 0 || _theme == 3) {
             applyTheme();
         }
-        _cond = Weather.getCurrentConditions();
-        if (demoValue(24, _style, _dark) == true) {
-            _cond = null;  // só em testes: relógio sem meteorologia
-        }
-        _info = Activity.getActivityInfo();
-        var count = System.getDeviceSettings().notificationCount;
-        _notify = count != null && count > 0;
         // De 5 em 5 min, confirma que o serviço do Surf continua agendado
         // (repõe o intervalo depois de um evento imediato que não devolveu dados).
         var t = Time.now().value();
@@ -193,6 +237,17 @@ class TaticoNavyView extends WatchUi.WatchFace {
         }
         dc.setColor(_bg, _bg);
         dc.clear();
+        if (_style == 3) {
+            drawStencil(dc);  // sem meteorologia, atividade nem notificações
+            return;
+        }
+        _cond = Weather.getCurrentConditions();
+        if (demoValue(24, _style, _dark) == true) {
+            _cond = null;  // só em testes: relógio sem meteorologia
+        }
+        _info = Activity.getActivityInfo();
+        var count = System.getDeviceSettings().notificationCount;
+        _notify = count != null && count > 0;
         if (_style == 2) {
             drawSurf(dc);
             drawSurfSubscreen(dc);
@@ -204,6 +259,67 @@ class TaticoNavyView extends WatchUi.WatchFace {
         }
         _cond = null;
         _info = null;
+    }
+
+    // ---------- Stencil ----------
+
+    // Hora ao centro, data no disco da subjanela, "appleton" em baixo; nada mais.
+    // Os textos só se refazem quando muda o minuto (ou o formato 12/24 h) e o dia.
+    private function drawStencil(dc as Dc) as Void {
+        if (_stHour == null) {
+            return;
+        }
+        var clock = System.getClockTime();
+        var hour = clock.hour;
+        var min = clock.min;
+        var is24 = System.getDeviceSettings().is24Hour;
+        var demo = demoValue(30, 3, _dark);
+        if (demo != null) {
+            hour = demo;
+            min = demoValue(31, 3, _dark);
+            is24 = demoValue(33, 3, _dark);
+        }
+        var key = hour * 60 + min + (is24 ? 0 : 1440);
+        if (key != _stKey) {
+            _stKey = key;
+            if (is24) {
+                _stTime = hour.format("%02d") + ":" + min.format("%02d");
+            } else {
+                var h = hour % 12;
+                _stTime = (h == 0 ? 12 : h).toString() + ":" + min.format("%02d");
+            }
+            var info = Gregorian.info(Time.now(), Time.FORMAT_SHORT);
+            var wd = info.day_of_week as Number;
+            var md = info.day;
+            var mo = info.month as Number;
+            var d = demoValue(32, 3, _dark);  // [dia da semana, dia, mês]
+            if (d instanceof Array) {
+                wd = d[0];
+                md = d[1];
+                mo = d[2];
+            }
+            var dateKey = mo * 32 + md;
+            if (dateKey != _stDate) {
+                _stDate = dateKey;
+                // strings.xml: "DOM SEG ..." e "JAN FEV ...", 4 caracteres por nome.
+                var names = WatchUi.loadResource(Rez.Strings.StencilDays) as String;
+                _stWeekday = names.substring(wd * 4 - 4, wd * 4 - 1);
+                _stMday = md.toString();
+                names = WatchUi.loadResource(Rez.Strings.StencilMonths) as String;
+                _stMonth = names.substring(mo * 4 - 4, mo * 4 - 1);
+            }
+        }
+        // As fontes do Stencil têm a altura da tinta: VCENTER centra os algarismos.
+        var just = Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER;
+        dc.setColor(_fg, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(88, 106, _stHour, _stTime, just);
+        dc.drawText(88, 152, _stBrand, "appleton", just);
+        dc.setColor(_fg, _fg);
+        dc.fillCircle(_stCx, _stCy, _stR);
+        dc.setColor(_bg, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(_stCx, _stCy - 17, _stSmall, _stWeekday, just);
+        dc.drawText(_stCx, _stCy + 1, _stDay, _stMday, just);
+        dc.drawText(_stCx, _stCy + 19, _stSmall, _stMonth, just);
     }
 
     // ---------- Navy ----------

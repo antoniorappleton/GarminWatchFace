@@ -7,6 +7,9 @@ Tudo o que o mostrador desenha, exceto os ponteiros, vem de fontes de píxeis:
   f46            dia do DTG do Zulu, já em xadrez ("cinzento"), nas duas paridades
   icons          setas de vento, fases da lua, triângulos, passos, serra, bússola
   ring           anel das marcas dos mostradores analógicos, em 4 mosaicos de 88 px
+  sthour, stday, stsmall, stbrand
+                 estilo Stencil: hora, dia do mês, dia da semana e mês, "appleton"
+                 (fontes OFL em tools/fonts; ver stencil_fonts)
 
 Uso:  python tools/gen_assets.py     (a partir da pasta do projeto)
 Requer: Pillow e numpy, e o ficheiro DejaVuSansCondensed-Bold.ttf nesta pasta
@@ -265,6 +268,81 @@ def write_font(name, line_height, base, glyphs):
     print(f"{name}: {len(glyphs)} glifos, folha {sheet_w}x{sheet_h}")
 
 
+# ---------- Stencil (4.º estilo) ----------
+# Para trocar o tipo da hora e do disco basta mudar STENCIL_TTF (e STENCIL_DAY/SMALL, se preciso):
+# o tamanho da hora é calculado. Black Ops One: "BlackOpsOne-Regular.ttf" (≈ 51 px).
+STENCIL_TTF = os.path.join(TOOLS, "fonts", "StardosStencil-Bold.ttf")
+BRAND_TTF = os.path.join(TOOLS, "fonts", "BarlowCondensed-SemiBold.ttf")
+STENCIL_THRESHOLD = 128
+STENCIL_MAX_W = 168   # largura máxima da hora (ecrã de 176 px)
+STENCIL_DAY = 26      # dia do mês
+STENCIL_SMALL = 11    # dia da semana e mês
+BRAND_SIZE = 15       # "appleton"
+
+
+def ink(font, ch):
+    """Máscara 1 bit de um carácter, com a posição da tinta em relação à origem."""
+    adv = int(round(font.getlength(ch)))
+    asc, desc = font.getmetrics()
+    pad = 8
+    img = Image.new("L", (adv + 2 * pad, asc + desc + 2 * pad), 0)
+    ImageDraw.Draw(img).text((pad, pad), ch, font=font, fill=255)
+    m = np.asarray(img) >= STENCIL_THRESHOLD
+    ys, xs = np.nonzero(m)
+    return (m[ys.min():ys.max() + 1, xs.min():xs.max() + 1],
+            int(xs.min()) - pad, int(ys.min()) - pad, adv)
+
+
+def ink_font(name, ttf, size, chars, track, tabular="", ref=None, natural=False):
+    """Fonte cuja altura de linha é a altura da tinta (de ref, ou de todos os glifos):
+    assim TEXT_JUSTIFY_VCENTER centra a tinta e não a caixa da fonte.
+    Os glifos de tabular ficam numa célula da largura do maior, ao centro.
+    Com natural, o espaçamento é o do tipo; senão, tinta + track (track/2 de cada lado)."""
+    font = ImageFont.truetype(ttf, size)
+    g = {ch: ink(font, ch) for ch in chars}
+    ref = ref or chars
+    top = min(g[c][2] for c in ref)
+    bottom = max(g[c][2] + g[c][0].shape[0] for c in ref)
+    cell = max((g[c][0].shape[1] for c in tabular), default=0)
+    glyphs = []
+    for ch in chars:
+        m, x0, y0, adv = g[ch]
+        w = m.shape[1]
+        if natural:
+            xo = x0
+        elif ch in tabular:
+            xo, adv = track // 2 + (cell - w) // 2, cell + track
+        else:
+            xo, adv = track // 2, w + track
+        glyphs.append((ord(ch), m, xo, y0 - top, adv))
+    return name, bottom - top, bottom - top, glyphs
+
+
+def time_width(glyphs, s):
+    adv = {chr(c): a for c, _, _, _, a in glyphs}
+    return sum(adv[ch] for ch in s)
+
+
+def stencil_fonts():
+    """Hora no maior tamanho em que a pior das 1440 horas (24 h e 12 h) cabe em STENCIL_MAX_W."""
+    times = {f"{h:02d}:{m:02d}" for h in range(24) for m in range(60)}
+    times |= {f"{h % 12 or 12}:{m:02d}" for h in range(24) for m in range(60)}
+    best = None
+    for size in range(30, 120):
+        track = max(2, round(size * 0.06))
+        f = ink_font("sthour", STENCIL_TTF, size, DIGITS + ":", track, tabular=DIGITS)
+        worst = max(time_width(f[3], t) - track for t in times)  # sem a meia folga das pontas
+        if worst > STENCIL_MAX_W:
+            break
+        best = (size, worst, f)
+    size, worst, f = best
+    print(f"sthour: {size} px, pior hora {worst} px de largura, {f[1]} px de altura")
+    write_font(*f)
+    write_font(*ink_font("stday", STENCIL_TTF, STENCIL_DAY, DIGITS, 2, tabular=DIGITS))
+    write_font(*ink_font("stsmall", STENCIL_TTF, STENCIL_SMALL, UPPER, 1, ref="EHT"))
+    write_font(*ink_font("stbrand", BRAND_TTF, BRAND_SIZE, "aelnopt", 0, natural=True))
+
+
 if __name__ == "__main__":
     # Símbolo de grau desenhado à mão (anel de 5 px), como na folha de design.
     ring5 = art(".###.", "#...#", "#...#", "#...#", ".###.")
@@ -294,3 +372,4 @@ if __name__ == "__main__":
     write_font(name, lh, base, glyphs + day_glyphs)
     for size in (9, 13, 17):
         write_font(*stencil_font(f"stencil{size}", size, TEXT + "°"))
+    stencil_fonts()

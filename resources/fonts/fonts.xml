@@ -11,4 +11,9 @@
     <font id="F46" filename="f46.fnt" antialias="false"/>
     <font id="Icons" filename="icons.fnt" antialias="false"/>
     <font id="Ring" filename="ring.fnt" antialias="false"/>
+    <!-- Stencil: hora, dia do mês, dia da semana e mês, "appleton" -->
+    <font id="StHour" filename="sthour.fnt" antialias="false"/>
+    <font id="StDay" filename="stday.fnt" antialias="false"/>
+    <font id="StSmall" filename="stsmall.fnt" antialias="false"/>
+    <font id="StBrand" filename="stbrand.fnt" antialias="false"/>
 </fonts>

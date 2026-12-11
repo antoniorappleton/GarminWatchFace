@@ -37,6 +37,16 @@ function demoValue(id, style, dark) {
         return "8 432";
     } else if (id == 27) {
         return "SEG 16 NOV";
+    } else if (id == 30) {
+        return 21;  // Stencil: sexta, 11 de dezembro, 21:10, em 24 h (como digital-stencil.png)
+    } else if (id == 31) {
+        return 10;
+    } else if (id == 32) {
+        return [6, 11, 12];  // dia da semana (1 = domingo), dia, mês
+    } else if (id == 33) {
+        return true;
+    } else if (id == 34) {
+        return false;  // true: simula getSubscreen() a devolver null
     } else if (id > 18) {
         return null;
     }

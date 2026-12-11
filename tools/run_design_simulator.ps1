@@ -1,7 +1,7 @@
 param(
     [Parameter(Mandatory = $true)]
     [string] $DeveloperKey,
-    [ValidateSet("NavyLight", "NavyDark", "Surf", "SurfLight", "ZuluLight", "ZuluDark")]
+    [ValidateSet("NavyLight", "NavyDark", "Surf", "SurfLight", "ZuluLight", "ZuluDark", "StencilDark", "StencilLight")]
     [string] $Variant = "NavyDark",
     [string] $DeviceId = "instinct3solar45mm"
 )
@@ -26,6 +26,8 @@ $jungle = @{
     SurfLight = "test-surf-light.jungle"
     ZuluLight = "test-zulu-light.jungle"
     ZuluDark = "test-zulu-dark.jungle"
+    StencilDark = "test-stencil-dark.jungle"
+    StencilLight = "test-stencil-light.jungle"
 }[$Variant]
 $output = Join-Path $project "bin\taticonavy-$($Variant.ToLowerInvariant()).prg"
 

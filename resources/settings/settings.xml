@@ -5,6 +5,7 @@
             <listEntry value="0">@Strings.StyleNavy</listEntry>
             <listEntry value="1">@Strings.StyleZulu</listEntry>
             <listEntry value="2">@Strings.StyleSurf</listEntry>
+            <listEntry value="3">@Strings.StyleStencil</listEntry>
         </settingConfig>
     </setting>
     <setting propertyKey="@Properties.Theme" title="@Strings.ThemeTitle">

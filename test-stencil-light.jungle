@@ -1,0 +1,4 @@
+# Stencil claro com os valores de digital-stencil.png (sexta, 11 de dezembro, 21:10).
+project.manifest = test-manifest.xml
+base.sourcePath = source;test/common;test/cases/stencil-light
+base.excludeAnnotations = live
