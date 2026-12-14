@@ -7,8 +7,8 @@ Tudo o que o mostrador desenha, exceto os ponteiros, vem de fontes de píxeis:
   f46            dia do DTG do Zulu, já em xadrez ("cinzento"), nas duas paridades
   icons          setas de vento, fases da lua, triângulos, passos, serra, bússola
   ring           anel das marcas dos mostradores analógicos, em 4 mosaicos de 88 px
-  sthour, stday, stsmall, stbrand
-                 estilo Stencil: hora, dia do mês, dia da semana e mês, "appleton"
+  stday, stsmall, stbrand
+                 estilo Stencil: dia do mês, dia da semana e mês, "appleton"
                  (fontes OFL em tools/fonts; ver stencil_fonts)
 
 Uso:  python tools/gen_assets.py     (a partir da pasta do projeto)
@@ -269,12 +269,11 @@ def write_font(name, line_height, base, glyphs):
 
 
 # ---------- Stencil (4.º estilo) ----------
-# Para trocar o tipo da hora e do disco basta mudar STENCIL_TTF (e STENCIL_DAY/SMALL, se preciso):
-# o tamanho da hora é calculado. Black Ops One: "BlackOpsOne-Regular.ttf" (≈ 51 px).
+# Para trocar o tipo do disco da data basta mudar STENCIL_TTF (e STENCIL_DAY/SMALL, se preciso).
+# Black Ops One: "BlackOpsOne-Regular.ttf". Os ponteiros são desenhados (TaticoNavyView.mc).
 STENCIL_TTF = os.path.join(TOOLS, "fonts", "StardosStencil-Bold.ttf")
 BRAND_TTF = os.path.join(TOOLS, "fonts", "BarlowCondensed-SemiBold.ttf")
 STENCIL_THRESHOLD = 128
-STENCIL_MAX_W = 168   # largura máxima da hora (ecrã de 176 px)
 STENCIL_DAY = 26      # dia do mês
 STENCIL_SMALL = 11    # dia da semana e mês
 BRAND_SIZE = 15       # "appleton"
@@ -318,26 +317,8 @@ def ink_font(name, ttf, size, chars, track, tabular="", ref=None, natural=False)
     return name, bottom - top, bottom - top, glyphs
 
 
-def time_width(glyphs, s):
-    adv = {chr(c): a for c, _, _, _, a in glyphs}
-    return sum(adv[ch] for ch in s)
-
-
 def stencil_fonts():
-    """Hora no maior tamanho em que a pior das 1440 horas (24 h e 12 h) cabe em STENCIL_MAX_W."""
-    times = {f"{h:02d}:{m:02d}" for h in range(24) for m in range(60)}
-    times |= {f"{h % 12 or 12}:{m:02d}" for h in range(24) for m in range(60)}
-    best = None
-    for size in range(30, 120):
-        track = max(2, round(size * 0.06))
-        f = ink_font("sthour", STENCIL_TTF, size, DIGITS + ":", track, tabular=DIGITS)
-        worst = max(time_width(f[3], t) - track for t in times)  # sem a meia folga das pontas
-        if worst > STENCIL_MAX_W:
-            break
-        best = (size, worst, f)
-    size, worst, f = best
-    print(f"sthour: {size} px, pior hora {worst} px de largura, {f[1]} px de altura")
-    write_font(*f)
+    """Disco da data (dia do mês, dia da semana e mês) e "appleton"."""
     write_font(*ink_font("stday", STENCIL_TTF, STENCIL_DAY, DIGITS, 2, tabular=DIGITS))
     write_font(*ink_font("stsmall", STENCIL_TTF, STENCIL_SMALL, UPPER, 1, ref="EHT"))
     write_font(*ink_font("stbrand", BRAND_TTF, BRAND_SIZE, "aelnopt", 0, natural=True))

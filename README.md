@@ -21,18 +21,19 @@ por `tools/gen_assets.py`.
   de surf: hora e data (com a temperatura do ar da praia no lugar do mês),
   ondulação (seta, altura com tendência ▲/▼ para as 3 h seguintes, e período),
   gráfico da maré de 12 h com as duas próximas marés, temperatura da água, pôr
-  do sol e, na janela superior, vento da praia com rajada (ex. `12-18KT`).
+  do sol (sem linhas a dividir os campos) e, na janela superior, vento da praia com rajada (ex. `12-18KT`).
   Sem previsão da Stormglass, a janela usa o vento do Garmin Weather. O ecrã é
   fixo: não tem campos configuráveis. Valores em falta aparecem como `--`.
 - **Zulu** — digital, tema claro, escuro ou automático, com dois campos (por
   omissão altitude e pressão), DTG em UTC com dia e HHMMZ do mesmo tamanho e lettering stencil, janela com dois dados e serra por
   cima da assinatura.
-- **Stencil** — digital minimalista, tema claro, escuro ou automático: só a
-  hora (`HH:MM` em 24 h; sem zero à esquerda e sem AM/PM em 12 h, conforme o
-  relógio), a data na janela superior (dia da semana, dia e mês, num disco
-  invertido) e `appleton`, sempre visível. Não lê sensores nem meteorologia e
-  carrega só as suas quatro fontes. Hora e data em Stardos Stencil Bold, com
-  algarismos de largura fixa; `appleton` em Barlow Condensed SemiBold.
+- **Stencil** — analógico minimalista, tema claro, escuro ou automático: dois
+  ponteiros finos (sem marcas), a data numa linha abaixo do centro (dia da
+  semana, dia e mês, ex. `SEX 11 DEZ`) e `appleton`, sempre visível; os
+  ponteiros passam por cima da data e de `appleton` com um contorno da cor do
+  fundo. A subjanela fica sem dados: os ponteiros continuam através dela. Não
+  lê sensores nem meteorologia e carrega só as suas três fontes. Data em
+  Stardos Stencil Bold; `appleton` em Barlow Condensed SemiBold.
 
 ## Personalizar
 
@@ -45,7 +46,7 @@ carregar passa à seguinte.
 
 **Todos os mostradores**
 
-- **Mostrador** — Navy analógico, Zulu digital, Surf ou Stencil digital.
+- **Mostrador** — Navy analógico, Zulu digital, Surf ou Stencil analógico.
 - **Tema** — automático (claro de dia, escuro de noite), claro, escuro ou
   automático invertido (escuro de dia). O dia vai das 06:00 às 17:59.
 - **Mostrar assinatura** — o `appleton` (e, no Zulu, a serra).
@@ -149,9 +150,8 @@ O gerador requer Pillow e NumPy. A fonte DejaVu Sans Condensed Bold incluída em
 
 As fontes do Stencil vêm de `tools/fonts` (Google Fonts, licença SIL Open Font
 License 1.1; o texto de cada licença está ao lado, em `OFL-*.txt`): Stardos
-Stencil Bold (hora, dia, dia da semana e mês) e Barlow Condensed SemiBold
-(`appleton`). O gerador escolhe o maior tamanho da hora em que a pior das 1440
-horas cabe em 168 px (65 px com o Stardos). Para usar o Black Ops One, também
+Stencil Bold (dia, dia da semana e mês) e Barlow Condensed SemiBold
+(`appleton`); os ponteiros são desenhados. Para usar o Black Ops One, também
 incluído, basta mudar `STENCIL_TTF` em `tools/gen_assets.py`.
 
 ## Loja Connect IQ

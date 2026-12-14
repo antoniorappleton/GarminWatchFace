@@ -4,7 +4,7 @@
     <string id="StyleNavy">Navy analógico</string>
     <string id="StyleZulu">Zulu digital</string>
     <string id="StyleSurf">Surf</string>
-    <string id="StyleStencil">Stencil digital</string>
+    <string id="StyleStencil">Stencil analógico</string>
     <!-- Stencil: dias da semana (domingo primeiro) e meses, 3 letras + espaço cada -->
     <string id="StencilDays">DOM SEG TER QUA QUI SEX SAB</string>
     <string id="StencilMonths">JAN FEV MAR ABR MAI JUN JUL AGO SET OUT NOV DEZ</string>

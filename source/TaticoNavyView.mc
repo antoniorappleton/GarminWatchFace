@@ -23,8 +23,8 @@ import Toybox.Weather;
 //   1 Zulu  digital, claro ou escuro
 //   2 Surf  digital, claro ou escuro: ondulação, gráfico da maré, água,
 //           pôr do sol e vento na subjanela
-//   3 Stencil  digital minimalista, claro ou escuro: só a hora, a data
-//           (na subjanela) e "appleton"
+//   3 Stencil  analógico minimalista, claro ou escuro: dois ponteiros, a data
+//           (abaixo do centro) e "appleton"; subjanela sem dados
 //
 // As posições do Navy e do Zulu são as da folha de design (tatico-navy-folha.png),
 // píxel a píxel; as do Surf, as da tabela do estilo Surf (ecrã de 176 px).
@@ -72,17 +72,11 @@ class TaticoNavyView extends WatchUi.WatchFace {
     private var _sy = 7;
     private var _laidOut = false;
 
-    // Stencil: fontes, disco da subjanela e textos já feitos (mudam uma vez por minuto).
-    private var _stHour = null;
+    // Stencil: fontes e textos da data já feitos (mudam uma vez por dia).
     private var _stDay = null;
     private var _stSmall = null;
     private var _stBrand = null;
-    private var _stCx = 141;    // reserva se getSubscreen() devolver null
-    private var _stCy = 41;
-    private var _stR = 29;
-    private var _stKey = -1;    // minuto do dia (+ 1440 em 12 h) dos textos guardados
     private var _stDate = -1;   // dia dos textos da data
-    private var _stTime = "";
     private var _stWeekday = "";
     private var _stMday = "";
     private var _stMonth = "";
@@ -120,9 +114,6 @@ class TaticoNavyView extends WatchUi.WatchFace {
             if (sub != null) {
                 _sx = sub.x;
                 _sy = sub.y;
-                _stR = (sub.width < sub.height ? sub.width : sub.height) / 2;
-                _stCx = sub.x + sub.width / 2;
-                _stCy = sub.y + sub.height / 2;
             }
         }
         _laidOut = true;
@@ -189,18 +180,15 @@ class TaticoNavyView extends WatchUi.WatchFace {
         _f13 = null;
         _f17 = null;
         _icons = null;
-        _stHour = null;
         _stDay = null;
         _stSmall = null;
         _stBrand = null;
-        _stKey = -1;
         _stDate = -1;
         if (!_laidOut) {
             return;  // ainda sem onLayout
         }
         if (_style == 3) {
-            // Stencil: só as suas quatro fontes; as dos outros estilos ficam por carregar.
-            _stHour = WatchUi.loadResource(Rez.Fonts.StHour);
+            // Stencil: só as suas três fontes; as dos outros estilos ficam por carregar.
             _stDay = WatchUi.loadResource(Rez.Fonts.StDay);
             _stSmall = WatchUi.loadResource(Rez.Fonts.StSmall);
             _stBrand = WatchUi.loadResource(Rez.Fonts.StBrand);
@@ -263,63 +251,94 @@ class TaticoNavyView extends WatchUi.WatchFace {
 
     // ---------- Stencil ----------
 
-    // Hora ao centro, data no disco da subjanela, "appleton" em baixo; nada mais.
-    // Os textos só se refazem quando muda o minuto (ou o formato 12/24 h) e o dia.
+    // Dois ponteiros finos ao centro, sem marcas; por baixo deles, a data e
+    // "appleton"; subjanela sem dados. Os textos da data só se refazem quando muda o dia.
     private function drawStencil(dc as Dc) as Void {
-        if (_stHour == null) {
+        if (_stDay == null) {
             return;
         }
         var clock = System.getClockTime();
         var hour = clock.hour;
         var min = clock.min;
-        var is24 = System.getDeviceSettings().is24Hour;
         var demo = demoValue(30, 3, _dark);
         if (demo != null) {
             hour = demo;
             min = demoValue(31, 3, _dark);
-            is24 = demoValue(33, 3, _dark);
         }
-        var key = hour * 60 + min + (is24 ? 0 : 1440);
-        if (key != _stKey) {
-            _stKey = key;
-            if (is24) {
-                _stTime = hour.format("%02d") + ":" + min.format("%02d");
-            } else {
-                var h = hour % 12;
-                _stTime = (h == 0 ? 12 : h).toString() + ":" + min.format("%02d");
-            }
-            var info = Gregorian.info(Time.now(), Time.FORMAT_SHORT);
-            var wd = info.day_of_week as Number;
-            var md = info.day;
-            var mo = info.month as Number;
-            var d = demoValue(32, 3, _dark);  // [dia da semana, dia, mês]
-            if (d instanceof Array) {
-                wd = d[0];
-                md = d[1];
-                mo = d[2];
-            }
-            var dateKey = mo * 32 + md;
-            if (dateKey != _stDate) {
-                _stDate = dateKey;
-                // strings.xml: "DOM SEG ..." e "JAN FEV ...", 4 caracteres por nome.
-                var names = WatchUi.loadResource(Rez.Strings.StencilDays) as String;
-                _stWeekday = names.substring(wd * 4 - 4, wd * 4 - 1);
-                _stMday = md.toString();
-                names = WatchUi.loadResource(Rez.Strings.StencilMonths) as String;
-                _stMonth = names.substring(mo * 4 - 4, mo * 4 - 1);
-            }
+        var info = Gregorian.info(Time.now(), Time.FORMAT_SHORT);
+        var wd = info.day_of_week as Number;
+        var md = info.day;
+        var mo = info.month as Number;
+        var d = demoValue(32, 3, _dark);  // [dia da semana, dia, mês]
+        if (d instanceof Array) {
+            wd = d[0];
+            md = d[1];
+            mo = d[2];
         }
-        // As fontes do Stencil têm a altura da tinta: VCENTER centra os algarismos.
-        var just = Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER;
+        var dateKey = mo * 32 + md;
+        if (dateKey != _stDate) {
+            _stDate = dateKey;
+            // strings.xml: "DOM SEG ..." e "JAN FEV ...", 4 caracteres por nome.
+            var names = WatchUi.loadResource(Rez.Strings.StencilDays) as String;
+            _stWeekday = names.substring(wd * 4 - 4, wd * 4 - 1);
+            _stMday = md.toString();
+            names = WatchUi.loadResource(Rez.Strings.StencilMonths) as String;
+            _stMonth = names.substring(mo * 4 - 4, mo * 4 - 1);
+        }
+        // As fontes do Stencil têm a altura da tinta: VCENTER centra o texto.
+        // Data numa linha abaixo do centro ("SEX 11 DEZ"), "appleton" mais abaixo.
+        var just = Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER;
+        var w1 = dc.getTextWidthInPixels(_stWeekday, _stSmall);
+        var w2 = dc.getTextWidthInPixels(_stMday, _stDay);
+        var w3 = dc.getTextWidthInPixels(_stMonth, _stSmall);
+        var x = 88 - (w1 + w2 + w3 + 12) / 2;
         dc.setColor(_fg, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(88, 106, _stHour, _stTime, just);
-        dc.drawText(88, 152, _stBrand, "appleton", just);
+        dc.drawText(x, 122, _stSmall, _stWeekday, just);
+        dc.drawText(x + w1 + 6, 122, _stDay, _stMday, just);
+        dc.drawText(x + w1 + w2 + 12, 122, _stSmall, _stMonth, just);
+        dc.drawText(88, 152, _stBrand, "appleton", Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+
+        // Ponteiros por cima de tudo (a subjanela fica sem dados: passam por ela).
+        // O das horas avança com os minutos. Cada um leva um contorno da cor do
+        // fundo, para se destacar da data e de "appleton".
+        var ha = ((hour % 12) * 60 + min) * Math.PI / 360.0;
+        var ma = min * Math.PI / 30.0;
+        drawHand(dc, ha, 46, 6, 4, true);
+        drawHand(dc, ma, 72, 5, 2, true);
+        drawHand(dc, ha, 46, 6, 4, false);
+        drawHand(dc, ma, 72, 5, 2, false);
+        // Eixo: disco cheio com um ponto do fundo, e um anel do fundo à volta.
+        dc.setColor(_bg, _bg);
+        dc.fillCircle(88, 88, 6);
         dc.setColor(_fg, _fg);
-        dc.fillCircle(_stCx, _stCy, _stR);
-        dc.setColor(_bg, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(_stCx, _stCy - 17, _stSmall, _stWeekday, just);
-        dc.drawText(_stCx, _stCy + 1, _stDay, _stMday, just);
-        dc.drawText(_stCx, _stCy + 19, _stSmall, _stMonth, just);
+        dc.fillCircle(88, 88, 4);
+        dc.setColor(_bg, _bg);
+        dc.fillCircle(88, 88, 1);
+    }
+
+    // Ponteiro afilado a partir do centro (88, 88): largura base na raiz e tip na
+    // ponta, que é redonda. angle em radianos, a partir das 12h no sentido horário.
+    // Com halo, desenha a mesma forma 2 px maior na cor do fundo.
+    private function drawHand(dc as Dc, angle, len, base, tip, halo) as Void {
+        var g = halo ? 2 : 0;
+        var sx = Math.sin(angle);
+        var cy = -Math.cos(angle);
+        var px = -cy;   // perpendicular
+        var py = sx;
+        var b = base / 2.0 + g;
+        var t = tip / 2.0 + g;
+        var ex = 88 + sx * len;
+        var ey = 88 + cy * len;
+        var pts = [
+            [88 + px * b, 88 + py * b],
+            [ex + px * t, ey + py * t],
+            [ex - px * t, ey - py * t],
+            [88 - px * b, 88 - py * b]
+        ];
+        var c = halo ? _bg : _fg;
+        dc.setColor(c, c);
+        dc.fillPolygon(pts);
+        dc.fillCircle(ex, ey, t);
     }
 
     // ---------- Navy ----------
@@ -565,8 +584,6 @@ class TaticoNavyView extends WatchUi.WatchFace {
             date += ["JAN", "FEV", "MAR", "ABR", "MAI", "JUN", "JUL", "AGO", "SET", "OUT", "NOV", "DEZ"][t.month - 1];
         }
         text(dc, 26, 48, _f9, date);
-        dc.fillRectangle(8, 64, 101, 1);
-        dc.fillRectangle(4, 104, 168, 1);
 
         // Ondulação: seta para onde vai, altura com tendência e período (base y = 97).
         var height = "--";
