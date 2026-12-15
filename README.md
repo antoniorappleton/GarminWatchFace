@@ -35,6 +35,10 @@ por `tools/gen_assets.py`.
   lê sensores nem meteorologia e carrega só as suas três fontes. Data em
   Stardos Stencil Bold; `appleton` em Barlow Condensed SemiBold.
 
+**Notificações:** com notificações por ver no relógio, um sinal pisca de segundo
+a segundo: o triângulo das 12h (Navy), o sol da serra (Zulu) e `appleton`
+(Surf e Stencil). Para quando a lista de notificações fica vazia.
+
 ## Personalizar
 
 As definições estão na app Connect IQ do telemóvel (*Os meus dispositivos* →

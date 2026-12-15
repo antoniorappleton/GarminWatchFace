@@ -26,6 +26,9 @@ import Toybox.Weather;
 //   3 Stencil  analógico minimalista, claro ou escuro: dois ponteiros, a data
 //           (abaixo do centro) e "appleton"; subjanela sem dados
 //
+// Com notificações por ver, cada estilo tem um sinal que pisca de segundo a segundo:
+// o triângulo das 12h (Navy), o sol da serra (Zulu) e "appleton" (Surf e Stencil).
+//
 // As posições do Navy e do Zulu são as da folha de design (tatico-navy-folha.png),
 // píxel a píxel; as do Surf, as da tabela do estilo Surf (ecrã de 176 px).
 // Todo o texto, ícones e marcas vêm de fontes de píxeis geradas por
@@ -225,8 +228,10 @@ class TaticoNavyView extends WatchUi.WatchFace {
         }
         dc.setColor(_bg, _bg);
         dc.clear();
+        var count = System.getDeviceSettings().notificationCount;
+        _notify = count != null && count > 0;
         if (_style == 3) {
-            drawStencil(dc);  // sem meteorologia, atividade nem notificações
+            drawStencil(dc);  // sem meteorologia nem atividade
             return;
         }
         _cond = Weather.getCurrentConditions();
@@ -234,8 +239,6 @@ class TaticoNavyView extends WatchUi.WatchFace {
             _cond = null;  // só em testes: relógio sem meteorologia
         }
         _info = Activity.getActivityInfo();
-        var count = System.getDeviceSettings().notificationCount;
-        _notify = count != null && count > 0;
         if (_style == 2) {
             drawSurf(dc);
             drawSurfSubscreen(dc);
@@ -296,17 +299,16 @@ class TaticoNavyView extends WatchUi.WatchFace {
         dc.drawText(x, 122, _stSmall, _stWeekday, just);
         dc.drawText(x + w1 + 6, 122, _stDay, _stMday, just);
         dc.drawText(x + w1 + w2 + 12, 122, _stSmall, _stMonth, just);
-        dc.drawText(88, 152, _stBrand, "appleton", Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        if (!blinkOff()) {
+            dc.drawText(88, 152, _stBrand, "appleton", Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        }
 
         // Ponteiros por cima de tudo (a subjanela fica sem dados: passam por ela).
         // O das horas avança com os minutos. Cada um leva um contorno da cor do
         // fundo, para se destacar da data e de "appleton".
-        var ha = ((hour % 12) * 60 + min) * Math.PI / 360.0;
-        var ma = min * Math.PI / 30.0;
-        drawHand(dc, ha, 46, 6, 4, true);
-        drawHand(dc, ma, 72, 5, 2, true);
-        drawHand(dc, ha, 46, 6, 4, false);
-        drawHand(dc, ma, 72, 5, 2, false);
+        _stHa = ((hour % 12) * 60 + min) * Math.PI / 360.0;
+        _stMa = min * Math.PI / 30.0;
+        drawStencilHands(dc);
         // Eixo: disco cheio com um ponto do fundo, e um anel do fundo à volta.
         dc.setColor(_bg, _bg);
         dc.fillCircle(88, 88, 6);
@@ -314,6 +316,16 @@ class TaticoNavyView extends WatchUi.WatchFace {
         dc.fillCircle(88, 88, 4);
         dc.setColor(_bg, _bg);
         dc.fillCircle(88, 88, 1);
+    }
+
+    private var _stHa = 0.0;    // ângulos dos ponteiros do último onUpdate (para onPartialUpdate)
+    private var _stMa = 0.0;
+
+    private function drawStencilHands(dc as Dc) as Void {
+        drawHand(dc, _stHa, 46, 6, 4, true);
+        drawHand(dc, _stMa, 72, 5, 2, true);
+        drawHand(dc, _stHa, 46, 6, 4, false);
+        drawHand(dc, _stMa, 72, 5, 2, false);
     }
 
     // Ponteiro afilado a partir do centro (88, 88): largura base na raiz e tip na
@@ -512,11 +524,11 @@ class TaticoNavyView extends WatchUi.WatchFace {
 
     // ---------- Sinal de notificações ----------
     //
-    // Com notificações por ver, o triângulo das 12h (Navy) e o sol da serra
-    // (Zulu) piscam: apagados nos segundos ímpares. O relógio só diz quantas
-    // notificações tem; o sinal para quando a lista fica vazia.
-    // Em repouso, onUpdate só corre de minuto a minuto; onPartialUpdate
-    // redesenha só o triângulo ou o sol a cada segundo.
+    // Com notificações por ver, o triângulo das 12h (Navy), o sol da serra
+    // (Zulu) e "appleton" (Surf e Stencil) piscam: apagados nos segundos ímpares.
+    // O relógio só diz quantas notificações tem; o sinal para quando a lista fica
+    // vazia. Em repouso, onUpdate só corre de minuto a minuto; onPartialUpdate
+    // redesenha só a área do sinal a cada segundo.
 
     private var _notify = false;
     private var _minAtTop = false;  // Navy: minutos nas 12h, por cima do triângulo
@@ -526,11 +538,36 @@ class TaticoNavyView extends WatchUi.WatchFace {
     }
 
     function onPartialUpdate(dc as Dc) as Void {
-        if (!_notify || _f9 == null) {
+        if (!_notify || (_style == 3 ? _stBrand == null : _f9 == null)) {
             return;
         }
         var off = System.getClockTime().sec % 2 == 1;
-        if (_style == 0 && !_minAtTop) {
+        if (_style == 3) {
+            // "appleton" (14 px de altura, centrado em y = 152); o ponteiro dos minutos
+            // pode passar por cima: redesenha-se dentro da mesma área.
+            var w = dc.getTextWidthInPixels("appleton", _stBrand);
+            dc.setClip(87 - w / 2, 144, w + 4, 17);
+            dc.setColor(_bg, _bg);
+            dc.fillRectangle(87 - w / 2, 144, w + 4, 17);
+            if (!off) {
+                dc.setColor(_fg, Graphics.COLOR_TRANSPARENT);
+                dc.drawText(88, 152, _stBrand, "appleton", Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+            }
+            drawStencilHands(dc);
+            dc.clearClip();
+        } else if (_style == 2 && _showSignature) {
+            // "appleton" em baixo (9 px, topo em y = 161): nada mais nessa área
+            var w = dc.getTextWidthInPixels("appleton", _f9);
+            var x = (177 - w) / 2;
+            dc.setClip(x, 161, w, 12);
+            dc.setColor(_bg, _bg);
+            dc.fillRectangle(x, 161, w, 12);
+            if (!off) {
+                dc.setColor(_fg, Graphics.COLOR_TRANSPARENT);
+                text(dc, x, 161, _f9, "appleton");
+            }
+            dc.clearClip();
+        } else if (_style == 0 && !_minAtTop) {
             dc.setClip(82, 2, 13, 12);  // linhas 0–11 do triângulo; a base fica
             drawTriangle(dc, off);       // (por baixo há o contorno da hora)
             dc.clearClip();
@@ -660,7 +697,7 @@ class TaticoNavyView extends WatchUi.WatchFace {
         dc.fillRectangle(91, 153, 19, 1);
         surfText(dc, 112, 143, _f13, surfSunset());
 
-        if (_showSignature) {
+        if (_showSignature && !blinkOff()) {
             centered(dc, 88, 161, _f9, "appleton");
         }
     }
