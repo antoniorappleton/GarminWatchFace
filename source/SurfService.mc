@@ -84,6 +84,19 @@ function surfMoved(saved, pos) as Boolean {
         || (saved[0] - pos[0]).abs() + (saved[1] - pos[1]).abs() > 0.1;
 }
 
+// Application.Storage.setValue sem fechar o mostrador nem o serviço: com a memória
+// cheia (ou um valor recusado) devolve false e mantêm-se os dados que havia.
+(:background)
+function storeValue(key as String, value) as Boolean {
+    try {
+        Application.Storage.setValue(key, value);
+        return true;
+    } catch (e) {
+        System.println("Storage " + key + ": " + e.getErrorMessage());
+        return false;
+    }
+}
+
 (:background)
 class SurfService extends System.ServiceDelegate {
 
@@ -113,10 +126,15 @@ class SurfService extends System.ServiceDelegate {
         };
         // Conta já ao enviar: se o serviço for terminado antes da resposta, o
         // pedido pode ter chegado ao servidor e tem de contar na mesma.
+        // Sem conseguir gravar a contagem (memória cheia), o pedido não sai: a quota
+        // diária da Stormglass deixaria de estar controlada.
         var log = todayLog(now);
         log.add(now);
-        Application.Storage.setValue("sgLog", log);
-        Application.Storage.setValue(_kind == 1 ? "sgTry" : "sgTrySea", now);
+        if (!storeValue("sgLog", log)) {
+            Background.exit(null);
+            return;
+        }
+        storeValue(_kind == 1 ? "sgTry" : "sgTrySea", now);
         if (_kind == 1) {
             var small = Application.Storage.getValue("sgSmall") == true;
             // Alturas relativas ao MLLW: a API só aceita MLLW ou MSL (por omissão),
@@ -216,7 +234,7 @@ class SurfService extends System.ServiceDelegate {
         if (code == -104 || code == -101) {
             if (log.size() > 0) {
                 log = log.slice(0, log.size() - 1);
-                Application.Storage.setValue("sgLog", log);
+                storeValue("sgLog", log);
             }
             Application.Storage.deleteValue(_kind == 1 ? "sgTry" : "sgTrySea");
         }
@@ -326,33 +344,33 @@ function surfStore(data) as Void {
         var now = Time.now().value();
         var kind = data["k"];
         if (kind == 1) {
-            Application.Storage.setValue("sgTides", {"t" => now, "d" => 1, "l" => data["l"], "x" => data["x"]});
+            storeValue("sgTides", {"t" => now, "d" => 1, "l" => data["l"], "x" => data["x"]});
             Application.Storage.deleteValue("sgErr");
             Application.Storage.deleteValue("sgNet");
         } else if (kind == 2) {
             data.remove("k");
             data["r"] = now;
-            Application.Storage.setValue("sgSea", data);
+            storeValue("sgSea", data);
             Application.Storage.deleteValue("sgErr");
             Application.Storage.deleteValue("sgNet");
         } else {
             var code = data["e"];
             if (code == 401 || code == 403) {
-                Application.Storage.setValue("sgErr", "KEY?");
-                Application.Storage.setValue("sgErrT", now);
+                storeValue("sgErr", "KEY?");
+                storeValue("sgErrT", now);
                 var key = surfKey();
-                Application.Storage.setValue("sgKeyH", key == null ? 0 : key.hashCode());
+                storeValue("sgKeyH", key == null ? 0 : key.hashCode());
             } else if (code == 402 || code == 429) {
-                Application.Storage.setValue("sgErr", "QUOTA");
-                Application.Storage.setValue("sgErrT", now);
+                storeValue("sgErr", "QUOTA");
+                storeValue("sgErrT", now);
             } else if (code == -402 || code == -403) {
                 // Próximo pedido do mesmo tipo mais curto.
                 var sea = data["s"] == true;
-                Application.Storage.setValue(sea ? "sgSeaSmall" : "sgSmall", true);
+                storeValue(sea ? "sgSeaSmall" : "sgSmall", true);
                 System.println("SG resposta grande demais (" + code + "): intervalo "
                     + (sea ? "do mar" : "das mares") + " reduzido");
             } else if (code instanceof Number) {
-                Application.Storage.setValue("sgNet", code);
+                storeValue("sgNet", code);
             }
             // Sem telemóvel ou erro de rede: mantêm-se os últimos dados guardados.
         }

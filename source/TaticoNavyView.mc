@@ -533,12 +533,19 @@ class TaticoNavyView extends WatchUi.WatchFace {
     private var _notify = false;
     private var _minAtTop = false;  // Navy: minutos nas 12h, por cima do triângulo
 
+    private var _budget = false;    // orçamento de energia excedido: sinal fixo
+
+    function budgetExceeded() as Void {
+        _budget = true;
+        WatchUi.requestUpdate();
+    }
+
     private function blinkOff() as Boolean {
-        return _notify && System.getClockTime().sec % 2 == 1;
+        return _notify && !_budget && System.getClockTime().sec % 2 == 1;
     }
 
     function onPartialUpdate(dc as Dc) as Void {
-        if (!_notify || (_style == 3 ? _stBrand == null : _f9 == null)) {
+        if (!_notify || _budget || (_style == 3 ? _stBrand == null : _f9 == null)) {
             return;
         }
         var off = System.getClockTime().sec % 2 == 1;
@@ -1366,7 +1373,7 @@ class TaticoNavyView extends WatchUi.WatchFace {
             if (deg[0].abs() <= 90 && deg[1].abs() <= 180 && (_loc == null
                 || (deg[0] - _loc[0]).abs() + (deg[1] - _loc[1]).abs() > 0.0005)) {
                 _loc = [deg[0], deg[1]];
-                Application.Storage.setValue("loc", _loc);
+                saveLoc();
             }
         }
         if (_loc == null) {
@@ -1376,9 +1383,26 @@ class TaticoNavyView extends WatchUi.WatchFace {
             // Grava-se também: é a posição que o serviço do Surf usa para os pedidos.
             var deg = _cond.observationLocationPosition.toDegrees();
             _loc = [deg[0], deg[1]];
-            Application.Storage.setValue("loc", _loc);
+            saveLoc();
         }
         return _loc;
+    }
+
+    // A posição no ecrã acompanha cada ~50 m; a gravada (só para o serviço do Surf, que
+    // ignora diferenças abaixo de ~10 km) muda a partir de ~1 km. A caminhar, isto evita
+    // uma escrita na memória do relógio a cada minuto.
+    private var _savedLoc = null;
+
+    private function saveLoc() as Void {
+        if (_savedLoc == null) {
+            _savedLoc = Application.Storage.getValue("loc");
+        }
+        if (!(_savedLoc instanceof Array) || _savedLoc.size() < 2
+                || (_loc[0] - _savedLoc[0]).abs() + (_loc[1] - _savedLoc[1]).abs() > 0.01) {
+            if (storeValue("loc", _loc)) {
+                _savedLoc = _loc;
+            }
+        }
     }
 
     // Graus e minutos compactos: decimal ("N3843.5") ou inteiros ("N38 43").

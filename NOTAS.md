@@ -61,3 +61,39 @@ publicá-la (ver a nota de 15/12).
 
 - A versão de 15/12 (piscar) já foi enviada para a loja?
 - Interessa o Surf funcionar sem chave (item 3)? Isso muda o texto da loja.
+
+## 2026-12-16: segurança do relógio e dos dados (itens 1 e 2 da avaliação)
+
+**Pedido:** começar as melhorias pelo Tático Navy, com cuidado sobretudo com a segurança do
+relógio e dos dados.
+
+**Verificado:**
+- Não há segredos no histórico do git. A chave Stormglass só existe nas definições do
+  relógio e só sai no cabeçalho `Authorization` dos pedidos HTTPS. Nunca é gravada em
+  Storage nem escrita na consola. Só se guarda o `hashCode` da chave recusada.
+- O `.gitignore` passou a cobrir também `developer_key*`, `*.pem` e `keystore.properties`.
+
+**Feito:**
+1. **Orçamento de energia (piscar).** Novo `TaticoNavyFaceDelegate` (em `TaticoNavyApp.mc`).
+   Se a Garmin cortar o `onPartialUpdate` por excesso de energia, o sinal de notificações
+   fica fixo. Antes, ficava a piscar só no `onUpdate` de minuto a minuto, e podia ficar
+   apagado o minuto inteiro. A consola regista a média e o limite. A medição no relógio
+   continua por fazer.
+2. **Gravações protegidas.** `storeValue()` (em `SurfService.mc`) substitui os 12
+   `Storage.setValue` do serviço e do mostrador. Com a memória cheia, devolve `false` em
+   vez de fechar o mostrador. Se não conseguir gravar a contagem diária (`sgLog`), o
+   pedido à Stormglass não sai, para a quota não ficar sem controlo.
+3. **Menos escritas da posição.** O ecrã acompanha a posição a cada ~50 m, mas a posição
+   gravada (só usada pelo serviço do Surf, que ignora menos de ~10 km) só muda a partir de
+   ~1 km. A caminhar, isto evita uma escrita na memória do relógio por minuto.
+
+**Testado:** compila a versão normal e as variantes Navy escuro, Stencil claro e Surf. O
+Stencil escuro arranca no simulador com 39,4/59,9 KB.
+`bin/taticonavy.iq` foi gerado com a chave do OneDrive.
+
+**Por fazer no relógio:** instalar e ver o piscar em repouso com notificações. Na consola,
+"Orcamento de energia excedido" quer dizer que o sinal passou a fixo.
+
+**Não feito, por decidir:** item 3 (Surf sem chave pelo Open-Meteo). A posição da praia
+passaria a ir também para o Open-Meteo, além da Stormglass. É uma decisão de
+privacidade e muda o texto da loja.

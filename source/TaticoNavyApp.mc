@@ -1,5 +1,6 @@
 import Toybox.Application;
 import Toybox.Lang;
+import Toybox.System;
 import Toybox.WatchUi;
 
 // Ponto de entrada do mostrador: o sistema chama getInitialView ao arrancar.
@@ -17,7 +18,7 @@ class TaticoNavyApp extends Application.AppBase {
     function getInitialView() {
         _view = new TaticoNavyView();
         surfSchedule(true);
-        return [_view];
+        return [_view, new TaticoNavyFaceDelegate(_view)];
     }
 
     // Serviço em segundo plano do Surf (marés e mar da Stormglass).
@@ -114,6 +115,26 @@ function settingDefs() {
         ["SpeedUnit", Rez.Strings.SpeedUnitTitle,
             [Rez.Strings.UnitKnots, Rez.Strings.UnitKmh], false, 7]
     ];
+}
+
+// Se o redesenho de segundo a segundo (o sinal de notificações a piscar) passar o
+// orçamento de energia, a Garmin deixa de chamar onPartialUpdate até o mostrador
+// reiniciar. O sinal passa a fixo: a piscar só no onUpdate de minuto a minuto, podia
+// ficar apagado o minuto inteiro.
+class TaticoNavyFaceDelegate extends WatchUi.WatchFaceDelegate {
+
+    private var _view;
+
+    function initialize(view) {
+        WatchFaceDelegate.initialize();
+        _view = view;
+    }
+
+    function onPowerBudgetExceeded(info as WatchUi.WatchFacePowerInfo) as Void {
+        System.println("Orcamento de energia excedido: media " + info.executionTimeAverage
+            + " ms, limite " + info.executionTimeLimit + " ms; sinal fixo");
+        _view.budgetExceeded();
+    }
 }
 
 // Grava a escolha do menu de definições.

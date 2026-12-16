@@ -5,3 +5,6 @@ bin/
 .DS_Store
 .vscode/
 __pycache__/
+developer_key*
+*.pem
+keystore.properties
