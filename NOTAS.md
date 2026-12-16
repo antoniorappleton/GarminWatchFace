@@ -127,4 +127,4 @@ mas não houve -402/-403.
 **Falta no relógio:** ver se as horas das marés batem com a tabela do Instituto
 Hidrográfico (diferença esperada até ~10 min) e testar o caminho com chave.
 
-`bin/taticonavy.iq` regenerado às 18:17 com a chave do OneDrive.
+`bin/taticonavy.iq` regenerado com a chave do OneDrive. A definição da chave diz agora "(opcional, marés)".

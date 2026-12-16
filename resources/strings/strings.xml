@@ -53,7 +53,7 @@
     <string id="ZuluBubble2Title">Zulu: janela, linha 2</string>
     <string id="ZuluField1Title">Zulu: campo esquerdo</string>
     <string id="ZuluField2Title">Zulu: campo direito</string>
-    <string id="StormglassKeyTitle">Surf: chave da Stormglass</string>
+    <string id="StormglassKeyTitle">Surf: chave da Stormglass (opcional, marés)</string>
     <string id="SpotLatTitle">Surf: latitude da praia (ex. 38.68)</string>
     <string id="SpotLonTitle">Surf: longitude da praia (ex. -9.34)</string>
 </strings>
