@@ -14,3 +14,50 @@ No Surf, se a assinatura estiver desligada nas definições, não há sinal.
 
 **Por testar no relógio:** o piscar em repouso (o simulador não tem notificações).
 **Para publicar:** "Upload New Version" com `bin/taticonavy.iq`.
+
+## 2026-12-16: avaliação das melhorias ainda possíveis
+
+**Pedido:** avaliar a fundo o que ainda se pode melhorar e anotar aqui.
+
+**Estado:** 4 estilos (Navy, Zulu, Surf, Stencil), só o `instinct3solar45mm`, em
+português, espanhol e inglês. O serviço de surf usa a chave Stormglass de cada utilizador.
+A última versão (o "appleton" a piscar) está gerada, mas falta testá-la no relógio e
+publicá-la (ver a nota de 15/12).
+
+### Por ordem de prioridade
+
+1. **Medir a bateria do piscar.** Com notificações, `onPartialUpdate` corre a cada
+   segundo. A Garmin desliga o `onPartialUpdate` se a média passar o orçamento de
+   energia. Nesse caso os segundos e o sinal deixam de aparecer sem aviso. Testar em
+   repouso com uma notificação por ler durante 1 h. Comparar no Watch Battery
+   (%/dia) um dia com notificações por ler e um dia sem. Se custar muito, piscar
+   só no 1.º minuto e depois deixar o sinal fixo.
+2. **Proteger as gravações do serviço.** O `SurfService.mc` chama `Storage.setValue`
+   em 8 sítios sem `try/catch`. Com o armazenamento cheio, o serviço termina com erro.
+   O pedido pode ter sido contado (`sgLog` é gravado antes de enviar) sem os dados
+   serem guardados. Pouco esforço.
+3. **Surf sem chave: o mar pelo Open-Meteo Marine.** Hoje, sem chave Stormglass, o
+   Surf não mostra nada (`KEY?`). Quem instala pela loja raramente cria uma chave.
+   O Open-Meteo Marine (sem chave, já usado no ATMOS IQ) dá a ondulação, o período e
+   a temperatura da água. A Stormglass ficava só para as marés, com 1 pedido por dia
+   em vez de 5 a 8, e a quota de 10 por dia deixava de ser um problema. É a melhoria
+   que mais alarga o público do Surf. Esforço médio: o parser e o formato da cache
+   do ATMOS servem de base.
+4. **Marés: diferença entre o MLLW e o zero hidrográfico.** As alturas vêm do MLLW. A
+   diferença para as tabelas do Instituto Hidrográfico é de alguns centímetros a
+   decímetros. Comparar 3 ou 4 marés de Cascais com a tabela oficial. Se a diferença
+   for estável, somar uma correção, ou dizer na descrição que as alturas são aproximadas.
+5. **Mais relógios.** Só existe o Instinct 3 Solar 45 mm. O Instinct 3 Solar 50 mm e o
+   Instinct 2/2X (176×176 e 176×176 com subecrã) usam o mesmo desenho com outras
+   posições. Cada modelo novo precisa das capturas dos 4 estilos no simulador.
+6. **Dividir `TaticoNavyView.mc` (1447 linhas).** Os 4 estilos estão no mesmo ficheiro.
+   Uma classe ou um módulo por estilo (`NavyStyle`, `ZuluStyle`, `SurfStyle`,
+   `StencilStyle`) reduz o risco de partir um estilo ao mexer noutro. Fazer antes do
+   5.º estilo, se houver.
+7. **Glance de surf ou complicação.** O Instinct 3 tem complicações: expor a próxima
+   maré como complicação deixava outras apps e mostradores usá-la. Opcional.
+
+### Por confirmar
+
+- A versão de 15/12 (piscar) já foi enviada para a loja?
+- Interessa o Surf funcionar sem chave (item 3)? Isso muda o texto da loja.
