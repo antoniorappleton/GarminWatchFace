@@ -94,6 +94,37 @@ Stencil escuro arranca no simulador com 39,4/59,9 KB.
 **Por fazer no relógio:** instalar e ver o piscar em repouso com notificações. Na consola,
 "Orcamento de energia excedido" quer dizer que o sinal passou a fixo.
 
-**Não feito, por decidir:** item 3 (Surf sem chave pelo Open-Meteo). A posição da praia
+**Decidido depois (ver abaixo):** item 3 (Surf sem chave pelo Open-Meteo). A posição da praia
 passaria a ir também para o Open-Meteo, além da Stormglass. É uma decisão de
 privacidade e muda o texto da loja.
+
+### 16/12: Surf sem chave (Open-Meteo + Stormglass)
+
+**Pedido:** Surf a funcionar sem chave da Stormglass, combinando as fontes para ter as
+melhores previsões.
+
+**Feito (`SurfService.mc`, `TaticoNavyView.mc`, `README.md`):**
+1. **Mar e vento sempre do Open-Meteo**, com ou sem chave: ondulação, período, direção e
+   água do Marine; vento, rajada e ar do Forecast (melhor modelo para o sítio). Sem quota,
+   renova-se de 3 em 3 h (antes, de 4 em 4 h e a gastar Stormglass).
+2. **Marés:** com chave, os extremos da Stormglass (MLLW), 1 pedido por dia. Sem chave, ou
+   com a chave recusada ou sem quota, calculadas do nível do mar hora a hora do Open-Meteo
+   (interpolação parabólica; ignora extremos a menos de 3 h ou 0,2 m do anterior). Em
+   Portugal continental soma-se o nível médio (+2,0 m acima do zero hidrográfico).
+   Noutros sítios, as alturas contam a partir da mais baixa das 48 h. Guarda-se a fonte
+   (`"d"` 1 ou 2); com a chave a funcionar outra vez, as marés aproximadas são substituídas.
+3. **Privacidade:** a posição sai com 2 casas (~1 km). Sem chave, o serviço só corre com o
+   estilo Surf; nos outros estilos não sai nenhum pedido.
+4. `KEY?` e `QUOTA` só aparecem com chave e, mesmo assim, as marés do Open-Meteo enchem a
+   linha logo que cheguem.
+
+**Testado no simulador** (sem chave, Carcavelos 38.68/-9.34, armazenamento limpo): marés
+`codigo=200` com 16,2/28,5 KB no serviço; 5 min depois, o mar (2,2 m 10 s, vento 8-16 kt N,
+ar e água). Preia ▲18:54 2,2 m e baixa ▼00:51 1,0 m. O mostrador fica em 42,9/59,9 KB.
+A memória do pedido do mar não foi medida (o monkeydo desliga-se antes do 2.º evento),
+mas não houve -402/-403.
+
+**Falta no relógio:** ver se as horas das marés batem com a tabela do Instituto
+Hidrográfico (diferença esperada até ~10 min) e testar o caminho com chave.
+
+`bin/taticonavy.iq` regenerado às 18:17 com a chave do OneDrive.

@@ -22,7 +22,7 @@ por `tools/gen_assets.py`.
   ondulação (seta, altura com tendência ▲/▼ para as 3 h seguintes, e período),
   gráfico da maré de 12 h com as duas próximas marés, temperatura da água, pôr
   do sol (sem linhas a dividir os campos) e, na janela superior, vento da praia com rajada (ex. `12-18KT`).
-  Sem previsão da Stormglass, a janela usa o vento do Garmin Weather. O ecrã é
+  Sem previsão do mar, a janela usa o vento do Garmin Weather. O ecrã é
   fixo: não tem campos configuráveis. Valores em falta aparecem como `--`.
 - **Zulu** — digital, tema claro, escuro ou automático, com dois campos (por
   omissão altitude e pressão), DTG em UTC com dia e HHMMZ do mesmo tamanho e lettering stencil, janela com dois dados e serra por
@@ -88,8 +88,8 @@ carregar passa à seguinte.
 
 **Surf**
 
-O ecrã é fixo. Só se configuram a chave da Stormglass e, opcionalmente, a
-posição da praia (só no telemóvel, por serem texto; ver a secção seguinte),
+O ecrã é fixo. Só se configuram, opcionalmente, a posição da praia e a chave
+da Stormglass (só no telemóvel, por serem texto; ver a secção seguinte),
 além do tema, da assinatura e das unidades de temperatura e velocidade.
 
 O mostrador não inicia o GPS. As coordenadas usam, por ordem: a atividade em
@@ -98,48 +98,52 @@ posição guardada pelo mostrador e, por fim, o local da meteorologia vinda do
 telemóvel (aproximado). Só sem nenhuma destas fontes aparecem marcadores.
 Os mostradores analógicos não têm ponteiro dos segundos.
 
-## Surf: dados da Stormglass
+## Surf: de onde vêm os dados
 
-Ondulação, marés, temperatura da água e do ar e vento da praia vêm da [Stormglass](https://stormglass.io)
-(API v2). Nas definições do mostrador, na app Connect IQ do telemóvel:
+Funciona sem chave nem conta. Cada fonte vem de onde a previsão é melhor:
 
-- **Surf: chave da Stormglass** — a chave pessoal (plano gratuito: 10 pedidos
-  por dia). Sem chave não se faz nenhum pedido e aparece `KEY?` no lugar das
-  próximas marés.
+- **Ondulação, período, direção e temperatura da água:** [Open-Meteo Marine](https://open-meteo.com/en/docs/marine-weather-api)
+  (modelos de ondas da Météo-France e do ECMWF).
+- **Vento, rajada e temperatura do ar:** [Open-Meteo](https://open-meteo.com), que escolhe o
+  melhor modelo para o sítio (de alta resolução em Portugal).
+- **Marés:** com a chave da Stormglass, os extremos astronómicos da [Stormglass](https://stormglass.io)
+  (API v2), em relação ao MLLW, o datum mais próximo do zero hidrográfico das tabelas
+  portuguesas. Sem chave (ou com a chave recusada ou sem quota), as preias e baixa-mares são
+  calculadas do nível do mar hora a hora do Open-Meteo: horas com uns 10 minutos de erro e,
+  em Portugal continental, alturas acima do zero hidrográfico (soma-se o nível médio,
+  ~2,0 m). Noutros sítios, as alturas contam a partir da baixa-mar mais baixa das 48 h.
+
+Nas definições do mostrador, na app Connect IQ do telemóvel:
+
 - **Surf: latitude/longitude da praia** — opcionais: posição fixa em graus
   decimais (`38.68` e `-9.34`; aceita vírgula). Vazias, usa a última posição
-  conhecida do relógio. Basta, portanto, a chave.
+  conhecida do relógio.
+- **Surf: chave da Stormglass** — opcional, só para as marés oficiais (plano
+  gratuito: 10 pedidos por dia; o mostrador gasta 1 por dia, até 8 se falharem).
+  A chave nunca é gravada no relógio nem escrita na consola: só segue no cabeçalho
+  do pedido. Depois de uma chave recusada aparece `KEY?` (e as marés passam ao
+  Open-Meteo); só se volta a tentar com uma chave diferente. Com o limite diário
+  atingido, `QUOTA`.
 
-Com a chave preenchida, os pedidos fazem-se em qualquer estilo (Navy, Zulu ou
-Surf), para que ao mudar para o Surf os dados já lá estejam; com outro mostrador
-de outra app ativo, a Garmin não corre o serviço. O mostrador gasta no máximo
-8 pedidos por dia UTC (a quota da Stormglass recomeça à meia-noite UTC), e
-normalmente 5: as marés uma vez por dia (cada pedido traz 48 h) e o mar de
-6 em 6 h (cada pedido traz 12 h). Trocar de mostrador ou mudar outras
-definições não gasta pedidos, porque os dados guardados continuam a servir.
-Depois de uma chave recusada, só se volta a tentar com uma chave diferente.
-O simulador e outra instalação do mostrador com a mesma chave gastam da mesma
-quota.
+**Privacidade:** a posição sai com 2 casas decimais (~1 km) e só para o Open-Meteo
+(e, com chave, para a Stormglass). Sem chave, o serviço só corre com o estilo Surf
+escolhido: quem usa o Navy, o Zulu ou o Stencil não envia a posição a ninguém. Com
+chave, corre em qualquer estilo, para que ao mudar para o Surf os dados já lá
+estejam. Com o mostrador de outra app ativo, a Garmin não corre o serviço.
 
-Um serviço em segundo plano (`source/SurfService.mc`) faz no máximo um pedido
-por hora (de 5 em 5 minutos até chegarem os primeiros dados) e no máximo 8 por
-24 horas: marés uma vez por dia (de -12 h a +48 h, alturas relativas ao MLLW,
-o datum da API mais próximo do zero hidrográfico das tabelas portuguesas) e o mar de 4 em 4 horas
-(fonte `sg`). A Stormglass conta pedidos, não parâmetros: cada pedido do mar
-traz, num só pedido, a previsão hora a hora das 12 h seguintes de ondulação
-principal, temperatura da água e do ar, vento e rajada, e o mostrador mostra
-sempre a hora atual. Se a resposta não couber na memória do serviço em segundo
-plano, os pedidos seguintes passam a 6 h. Os dados ficam
-guardados no relógio e mostram-se sempre os últimos, mesmo sem telemóvel ou
-depois de mudar de posição (até o serviço os renovar); um `!` a seguir
-ao período indica dados de mar com mais de 8 horas. Com a chave recusada
-aparece `KEY?`; com o limite diário atingido, `QUOTA`. Enquanto não houver
-marés, a mesma linha diz porquê: `GPS?` (sem posição), `ERRO n` (último erro
-de rede ou do servidor) ou `A PEDIR`. Os dados chegam por partes: primeiro as
-marés e, uns 5 minutos depois, o mar. Ao arrancar o mostrador ou mudar as
-definições, o primeiro pedido sai logo (ou assim que passarem os 5 minutos
-mínimos da Garmin entre eventos). Sem ligação ao telemóvel, o pedido não conta
-para o limite e volta a tentar-se no evento seguinte.
+Um serviço em segundo plano (`source/SurfService.mc`) faz um pedido por evento
+(de hora a hora; de 5 em 5 minutos até chegarem os primeiros dados): as marés
+uma vez por dia (48 h por pedido) e o mar de 3 em 3 horas (Marine e depois
+Forecast, com as 12 h seguintes hora a hora; o mostrador mostra sempre a hora
+atual). Se a resposta não couber na memória do serviço, as marés passam a
+pedir menos horas. Os dados ficam guardados no relógio e mostram-se sempre os
+últimos, mesmo sem telemóvel ou depois de mudar de posição (até o serviço os
+renovar); um `!` a seguir ao período indica dados de mar com mais de 8 horas.
+Enquanto não houver marés, a linha das marés diz porquê: `GPS?` (sem posição),
+`ERRO n` (último erro de rede ou do servidor) ou `A PEDIR`. Os dados chegam por
+partes: primeiro as marés e, uns 5 minutos depois, o mar. Ao arrancar o
+mostrador ou mudar as definições, o primeiro pedido sai logo (ou assim que
+passarem os 5 minutos mínimos da Garmin entre eventos).
 
 ## Recursos gráficos
 

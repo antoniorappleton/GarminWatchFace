@@ -6,42 +6,52 @@ import Toybox.System;
 import Toybox.Time;
 import Toybox.Time.Gregorian;
 
-// Dados de surf da Stormglass (API v2, docs.stormglass.io).
+// Dados de surf: o mar e o vento do Open-Meteo (sem chave) e as marés da Stormglass
+// (API v2, com a chave pessoal) ou, sem ela, calculadas do nível do mar do Open-Meteo.
 //
-// Um mostrador não pode fazer pedidos web: SurfService corre em segundo plano
-// (32 kB de memória no Instinct 3), faz NO MÁXIMO um pedido por evento e devolve
-// um dicionário pequeno por Background.exit(). A app grava-o com surfStore().
+// Porquê esta combinação (16/12/2026):
+// - Ondulação, período, direção e água: Open-Meteo Marine (modelos de ondas da Météo-France e
+//   do ECMWF); vento, rajada e ar: Open-Meteo Forecast (o melhor modelo para o sítio, de alta
+//   resolução em Portugal). Sem quota: renova-se de 3 em 3 h, mais fresco do que a Stormglass
+//   (10 pedidos por dia) permitia.
+// - Marés: a Stormglass dá os extremos astronómicos em MLLW (perto do zero das tabelas), num
+//   pedido por dia. Sem chave (ou com ela recusada ou sem quota), extremos calculados do nível do
+//   mar hora a hora do Open-Meteo (maré + meteorologia, em relação ao nível médio): horas com
+//   ~10 min de erro; em Portugal continental soma-se o nível médio (~2,0 m acima do zero
+//   hidrográfico) para as alturas ficarem perto das tabelas.
+//
+// Privacidade: a posição sai com 2 casas decimais (~1 km). Sem chave, o serviço só corre com o
+// estilo Surf ativo (quem usa os outros estilos não envia a posição a ninguém).
+//
+// Um mostrador não pode fazer pedidos web: SurfService corre em segundo plano (32 kB de memória
+// no Instinct 3) e devolve um dicionário pequeno por Background.exit(); a app grava-o com
+// surfStore(). Por evento: as marés (um pedido) ou o mar (Marine e depois Forecast).
 //
 // Application.Storage:
-//   sgTides  {"t" pedido, "d" 1 (MLLW), "l" [lat, lon], "x" [[instante, altura m, 1 preia / 0 baixa], ...]}
+//   sgTides  {"t" pedido, "d" 1 Stormglass (MLLW) / 2 Open-Meteo (aproximadas), "l" [lat, lon],
+//            "x" [[instante, altura m, 1 preia / 0 baixa], ...]}
 //   sgSea    {"r" pedido, "t" instante da 1.ª hora, "l" [lat, lon], "x" [[hora a hora:
 //            ondulação m, período s, origem °, água °C, vento m/s, origem do vento °,
 //            rajada m/s, ar °C], ...]} (valores em falta = null)
-//   sgSeaSmall true depois de uma resposta do mar grande demais: previsão de 6 h
-//   sgLog    instantes dos pedidos enviados no dia UTC atual (máx. SG_MAX_PER_DAY)
-//   sgTry    instante da última tentativa de marés (evita insistir numa que falha)
-//   sgTrySea instante da última tentativa do mar
-//   sgErr    "KEY?" ou "QUOTA"; sgErrT instante do erro
+//   sgLog    instantes dos pedidos à Stormglass no dia UTC atual (máx. SG_MAX_PER_DAY)
+//   sgTry    instante da última tentativa de marés; sgTrySea, a do mar
+//   sgErr    "KEY?" ou "QUOTA" (Stormglass); sgErrT instante do erro
 //   sgKeyH   hashCode da chave recusada (só se volta a tentar com uma chave nova)
-//   sgNet    último código de erro de outro tipo (rede, servidor), só para o aviso no mostrador
+//   sgNet    último código de erro de rede ou do servidor, só para o aviso no mostrador
 //   sgSmall  true depois de uma resposta grande demais (-402/-403): marés de -6 h a +24 h
 //   loc      última posição conhecida, gravada pelo mostrador
 // A chave nunca é escrita em Storage nem na consola: só segue no cabeçalho do pedido.
 
-// Orçamento por dia UTC (a quota da Stormglass recomeça à meia-noite UTC).
-// Uso normal: 1 pedido de marés + 4 do mar (de 6 em 6 h) = 5 por dia; o resto
-// cobre mudanças de praia e falhas. Ficam sempre 2 dos 10 livres.
-const SG_MAX_PER_DAY = 8;       // o plano gratuito permite 10
+const SG_MAX_PER_DAY = 8;       // Stormglass: o plano gratuito permite 10 (marés: 1 por dia)
 const SG_RESERVE = 3;           // renovar por mudança de posição só com mais folga do que esta
-const SG_TIDES_MAX_AGE = 86400; // 24 h (cada pedido traz 48 h de marés)
-const SG_SEA_MAX_AGE = 21600;   // 6 h (cada pedido traz 12 h de previsão)
-const SG_SEA_MAX_AGE_SMALL = 10800; // 3 h com a previsão curta de 6 h
-const SG_TIDES_RETRY = 10800;   // 3 h entre tentativas de marés
-const SG_SEA_RETRY = 3600;      // 1 h entre tentativas do mar
-const SG_SEA_HOURS = 12;        // previsão do mar guardada, hora a hora
-const SG_SEA_HOURS_SMALL = 6;   // depois de uma resposta grande demais
-// Ordem dos valores em cada hora de sgSea["x"].
-const SG_SEA_PARAMS = "swellHeight,swellPeriod,swellDirection,waterTemperature,windSpeed,windDirection,gust,airTemperature";
+const TIDES_MAX_AGE = 86400;    // 24 h (cada pedido traz 48 h de marés)
+const SEA_MAX_AGE = 10800;      // 3 h (cada pedido traz 12 h de previsão)
+const TIDES_RETRY = 3600;       // 1 h entre tentativas de marés (3 h na Stormglass)
+const SG_TIDES_RETRY = 10800;
+const SEA_RETRY = 3600;         // 1 h entre tentativas do mar
+const SEA_HOURS = 12;           // previsão do mar guardada, hora a hora
+const OM_MARINE = "https://marine-api.open-meteo.com/v1/marine";
+const OM_FORECAST = "https://api.open-meteo.com/v1/forecast";
 
 // Chave da Stormglass das definições, ou null se vazia.
 (:background)
@@ -102,6 +112,9 @@ class SurfService extends System.ServiceDelegate {
 
     private var _pos = null;
     private var _kind = 0;   // 1 marés, 2 mar
+    private var _sg = false; // marés da Stormglass
+    private var _first = null;
+    private var _rows = null;
 
     function initialize() {
         ServiceDelegate.initialize();
@@ -114,75 +127,82 @@ class SurfService extends System.ServiceDelegate {
             _pos = Application.Storage.getValue("loc");
         }
         var now = Time.now().value();
-        _kind = key == null || _pos == null ? 0 : nextRequest(now);
+        _sg = key != null && sgAvailable(now);
+        _kind = _pos == null ? 0 : nextRequest(now);
         if (_kind == 0) {
             Background.exit(null);
             return;
         }
-        var options = {
-            :method => Communications.HTTP_REQUEST_METHOD_GET,
-            :headers => {"Authorization" => key},
-            :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON
-        };
-        // Conta já ao enviar: se o serviço for terminado antes da resposta, o
-        // pedido pode ter chegado ao servidor e tem de contar na mesma.
-        // Sem conseguir gravar a contagem (memória cheia), o pedido não sai: a quota
-        // diária da Stormglass deixaria de estar controlada.
-        var log = todayLog(now);
-        log.add(now);
-        if (!storeValue("sgLog", log)) {
-            Background.exit(null);
-            return;
-        }
         storeValue(_kind == 1 ? "sgTry" : "sgTrySea", now);
-        if (_kind == 1) {
+        var lat = _pos[0].format("%.2f");
+        var lon = _pos[1].format("%.2f");
+        if (_kind == 1 && _sg) {
+            // Conta já ao enviar: se o serviço for terminado antes da resposta, o pedido pode
+            // ter chegado ao servidor. Sem conseguir gravar a contagem (memória cheia), o pedido
+            // não sai: a quota diária da Stormglass deixaria de estar controlada.
+            var log = todayLog(now);
+            log.add(now);
+            if (!storeValue("sgLog", log)) {
+                Background.exit(null);
+                return;
+            }
             var small = Application.Storage.getValue("sgSmall") == true;
             // Alturas relativas ao MLLW: a API só aceita MLLW ou MSL (por omissão),
             // e o MLLW é o mais próximo do zero hidrográfico das tabelas portuguesas.
             Communications.makeWebRequest("https://api.stormglass.io/v2/tide/extremes/point",
-                {"lat" => _pos[0], "lng" => _pos[1], "datum" => "MLLW",
+                {"lat" => lat, "lng" => lon, "datum" => "MLLW",
                  "start" => now - (small ? 21600 : 43200), "end" => now + (small ? 86400 : 172800)},
-                options, method(:onTides));
+                {:method => Communications.HTTP_REQUEST_METHOD_GET, :headers => {"Authorization" => key},
+                 :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON},
+                method(:onTides));
+        } else if (_kind == 1) {
+            om(OM_MARINE, lat, lon, "sea_level_height_msl", 12, 48, method(:onLevel));
         } else {
-            // A Stormglass conta pedidos, não parâmetros: vem tudo no mesmo pedido,
-            // com previsão hora a hora para o mostrador escolher a hora atual.
-            var hours = Application.Storage.getValue("sgSeaSmall") == true ? SG_SEA_HOURS_SMALL : SG_SEA_HOURS;
-            Communications.makeWebRequest("https://api.stormglass.io/v2/weather/point",
-                {"lat" => _pos[0], "lng" => _pos[1], "source" => "sg",
-                 "params" => SG_SEA_PARAMS,
-                 "start" => now - now % 3600, "end" => now - now % 3600 + hours * 3600},
-                options, method(:onSea));
+            om(OM_MARINE, lat, lon, "swell_wave_height,swell_wave_period,swell_wave_direction,sea_surface_temperature",
+                0, SEA_HOURS, method(:onMarine));
         }
     }
 
-    // 1 marés, 2 mar, 0 nada (por ordem de prioridade, dentro do orçamento diário).
-    private function nextRequest(now as Number) as Number {
+    // Stormglass utilizável: chave aceite, com quota hoje e pedidos livres no orçamento.
+    private function sgAvailable(now as Number) as Boolean {
         var err = Application.Storage.getValue("sgErr");
         if ("KEY?".equals(err)) {
-            return 0;  // espera por uma chave nova (a app limpa o erro ao mudar as definições)
+            return false;   // espera por uma chave nova (a app limpa o erro ao mudar as definições)
         }
         if ("QUOTA".equals(err) && sameUtcDay(Application.Storage.getValue("sgErrT"), now)) {
-            return 0;  // a quota da Stormglass só volta no dia UTC seguinte
+            return false;   // a quota da Stormglass só volta no dia UTC seguinte
         }
-        var used = todayLog(now).size();
-        if (used >= SG_MAX_PER_DAY) {
-            return 0;
+        return todayLog(now).size() < SG_MAX_PER_DAY;
+    }
+
+    private function om(url as String, lat as String, lon as String, vars as String, past as Number,
+                        ahead as Number, cb as Method) as Void {
+        var p = {"latitude" => lat, "longitude" => lon, "hourly" => vars, "forecast_hours" => ahead,
+                 "timeformat" => "unixtime", "timezone" => "GMT", "wind_speed_unit" => "ms"};
+        if (past > 0) {
+            p["past_hours"] = past;
         }
-        // Dados de outra posição só se renovam com folga no orçamento: uma posição
-        // aproximada que oscila não gasta a quota do dia.
-        var spare = used < SG_MAX_PER_DAY - SG_RESERVE;
+        Communications.makeWebRequest(url, p, {:method => Communications.HTTP_REQUEST_METHOD_GET,
+            :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON}, cb);
+    }
+
+    // 1 marés, 2 mar, 0 nada.
+    private function nextRequest(now as Number) as Number {
         var tides = Application.Storage.getValue("sgTides");
-        // "d" 1 = alturas em MLLW (as gravadas antes disso pediram-se com um datum inválido).
-        var needTides = !(tides instanceof Dictionary) || tides["d"] != 1 || now - tides["t"] > SG_TIDES_MAX_AGE
-            || futureCount(tides["x"], now) < 2 || (spare && surfMoved(tides["l"], _pos));
-        if (needTides && waited("sgTry", now, SG_TIDES_RETRY)) {
+        // Dados de outra posição: sem a Stormglass renovam-se logo; com ela, só com folga no
+        // orçamento (uma posição aproximada que oscila não gasta a quota do dia).
+        var moved = (!_sg || todayLog(now).size() < SG_MAX_PER_DAY - SG_RESERVE)
+            && surfMoved(tides instanceof Dictionary ? tides["l"] : null, _pos);
+        var needTides = !(tides instanceof Dictionary) || !(tides["t"] instanceof Number)
+            || now - tides["t"] > TIDES_MAX_AGE || futureCount(tides["x"], now) < 2 || moved
+            || (_sg && tides["d"] != 1);   // chave nova: passa às marés da Stormglass
+        if (needTides && waited("sgTry", now, _sg ? SG_TIDES_RETRY : TIDES_RETRY)) {
             return 1;
         }
         var sea = Application.Storage.getValue("sgSea");
-        var maxAge = Application.Storage.getValue("sgSeaSmall") == true ? SG_SEA_MAX_AGE_SMALL : SG_SEA_MAX_AGE;
-        var needSea = !(sea instanceof Dictionary) || !(sea["x"] instanceof Array) || now - sea["r"] > maxAge
-            || (spare && surfMoved(sea["l"], _pos));
-        if (needSea && waited("sgTrySea", now, SG_SEA_RETRY)) {
+        var needSea = !(sea instanceof Dictionary) || !(sea["x"] instanceof Array)
+            || !(sea["r"] instanceof Number) || now - sea["r"] > SEA_MAX_AGE || surfMoved(sea["l"], _pos);
+        if (needSea && waited("sgTrySea", now, SEA_RETRY)) {
             return 2;
         }
         return 0;
@@ -198,7 +218,7 @@ class SurfService extends System.ServiceDelegate {
         var n = 0;
         if (list instanceof Array) {
             for (var i = 0; i < list.size(); i++) {
-                if (list[i][0] > now) {
+                if (list[i] instanceof Array && list[i][0] instanceof Number && list[i][0] > now) {
                     n++;
                 }
             }
@@ -210,7 +230,7 @@ class SurfService extends System.ServiceDelegate {
         return t instanceof Number && t / 86400 == now / 86400;
     }
 
-    // Pedidos enviados no dia UTC atual.
+    // Pedidos à Stormglass enviados no dia UTC atual.
     private function todayLog(now as Number) as Array {
         var log = Application.Storage.getValue("sgLog");
         var out = [];
@@ -224,23 +244,21 @@ class SurfService extends System.ServiceDelegate {
         return out;
     }
 
-    // O pedido foi contado ao enviar; só se devolve se nunca saiu do relógio
-    // (sem ligação ao telemóvel). Nesse caso também se apaga a tentativa, para
-    // voltar a pedir no evento seguinte em vez de esperar 1 h (mar) ou 3 h (marés).
-    // Escreve o registo na consola, sem a chave.
+    // Sem ligação ao telemóvel o pedido nunca saiu: apaga-se a tentativa (volta a pedir no
+    // evento seguinte) e, na Stormglass, devolve-se o pedido contado. Consola sem a chave.
     private function logRequest(code as Number) as Void {
         var now = Time.now().value();
-        var log = todayLog(now);
         if (code == -104 || code == -101) {
-            if (log.size() > 0) {
-                log = log.slice(0, log.size() - 1);
-                storeValue("sgLog", log);
+            if (_kind == 1 && _sg) {
+                var log = todayLog(now);
+                if (log.size() > 0) {
+                    storeValue("sgLog", log.slice(0, log.size() - 1));
+                }
             }
             Application.Storage.deleteValue(_kind == 1 ? "sgTry" : "sgTrySea");
         }
-        System.println("SG " + (_kind == 1 ? "mares" : "mar") + " codigo=" + code + " pedidos24h="
-            + log.size() + "/" + SG_MAX_PER_DAY + " mem=" + System.getSystemStats().usedMemory
-            + "/" + System.getSystemStats().totalMemory);
+        System.println("SURF " + (_kind == 1 ? (_sg ? "mares sg" : "mares om") : "mar om") + " codigo=" + code
+            + " mem=" + System.getSystemStats().usedMemory + "/" + System.getSystemStats().totalMemory);
     }
 
     function onTides(code as Number, data as Dictionary or String or Null) as Void {
@@ -259,52 +277,146 @@ class SurfService extends System.ServiceDelegate {
                 }
             }
             list = null;
-            Background.exit({"k" => 1, "l" => _pos, "x" => out});
+            Background.exit({"k" => 1, "d" => 1, "l" => _pos, "x" => out});
         } else {
-            Background.exit({"k" => 0, "e" => code});
+            Background.exit({"k" => 0, "e" => code, "sg" => true});
         }
     }
 
-    function onSea(code as Number, data as Dictionary or String or Null) as Void {
+    // Nível do mar hora a hora (Open-Meteo Marine) -> extremos da maré.
+    function onLevel(code as Number, data as Dictionary or String or Null) as Void {
         logRequest(code);
-        var hours = (code == 200 && data instanceof Dictionary) ? data["hours"] : null;
+        var h = hourly(code, data);
         data = null;
-        if (hours instanceof Array) {
-            // Série compacta hora a hora, a partir da primeira hora com data válida;
-            // cada hora lida é largada logo, para poupar memória.
-            var names = ["swellHeight", "swellPeriod", "swellDirection", "waterTemperature",
-                "windSpeed", "windDirection", "gust", "airTemperature"];
-            var first = 0;
-            var out = [];
-            for (var i = 0; i < hours.size() && out.size() < SG_SEA_HOURS; i++) {
-                var hour = hours[i];
-                hours[i] = null;
-                var t = hour instanceof Dictionary ? parseTime(hour["time"]) : null;
-                if (t == null || (out.size() > 0 && t != first + out.size() * 3600)) {
+        var times = h != null ? h["time"] : null;
+        var v = h != null ? h["sea_level_height_msl"] : null;
+        if (!(times instanceof Array) || !(v instanceof Array) || times.size() != v.size()) {
+            Background.exit({"k" => 0, "e" => code == 200 ? -1 : code});
+            return;
+        }
+        var lvl = [];
+        for (var i = 0; i < v.size(); i++) {
+            lvl.add(num(v[i]));
+        }
+        // Portugal continental: + nível médio acima do zero hidrográfico (Cascais 2,08 m,
+        // Leixões e Lagos ~2,0 m); noutros sítios, em relação à baixa-mar mais baixa da janela.
+        var base = null;
+        var la = _pos[0];
+        var lo = _pos[1];
+        if (la > 36.8 && la < 42.2 && lo > -9.6 && lo < -7.3) {
+            base = 2.0;
+        } else {
+            for (var i = 0; i < lvl.size(); i++) {
+                if (lvl[i] != null && (base == null || -lvl[i] > base)) {
+                    base = -lvl[i];
+                }
+            }
+        }
+        var out = [];
+        for (var i = 1; i + 1 < lvl.size() && out.size() < 16; i++) {
+            var a = lvl[i - 1];
+            var b = lvl[i];
+            var c = lvl[i + 1];
+            if (a == null || b == null || c == null || !(times[i] instanceof Number)) {
+                continue;
+            }
+            var high = b >= a && b > c;
+            if (!high && !(b <= a && b < c)) {
+                continue;
+            }
+            // parábola pelos três pontos: instante e altura do extremo entre as horas
+            var k = (a - 2 * b + c) / 2.0;
+            var s = (c - a) / 2.0;
+            var dx = k != 0 ? -s / (2 * k) : 0.0;
+            if (dx.abs() > 1) {
+                dx = 0.0;
+            }
+            var t = (times[i] + dx * 3600).toNumber();
+            var y = (b - (k != 0 ? s * s / (4 * k) : 0.0) + base).toFloat();
+            // ruído da meteorologia: um extremo a menos de 3 h ou 20 cm do anterior não é maré
+            if (out.size() > 0) {
+                var p = out[out.size() - 1];
+                if (t - p[0] < 10800 || (y - p[1]).abs() < 0.2) {
                     continue;
                 }
-                if (out.size() == 0) {
-                    first = t;
-                }
-                var row = new [names.size()];
-                for (var j = 0; j < names.size(); j++) {
-                    row[j] = sg(hour, names[j]);
-                }
-                out.add(row);
             }
-            hours = null;
-            if (out.size() > 0) {
-                Background.exit({"k" => 2, "t" => first, "l" => _pos, "x" => out});
-                return;
-            }
+            out.add([t, y, high ? 1 : 0]);
         }
-        Background.exit({"k" => 0, "e" => code, "s" => true});
+        if (out.size() == 0) {
+            Background.exit({"k" => 0, "e" => -1});
+            return;
+        }
+        Background.exit({"k" => 1, "d" => 2, "l" => _pos, "x" => out});
     }
 
-    // Cada parâmetro vem como {"sg": valor}.
-    private function sg(hour as Dictionary, name as String) {
-        var v = hour[name];
-        return v instanceof Dictionary ? num(v["sg"]) : null;
+    // Ondulação e água (Open-Meteo Marine); a seguir pede o vento.
+    function onMarine(code as Number, data as Dictionary or String or Null) as Void {
+        logRequest(code);
+        var h = hourly(code, data);
+        data = null;
+        if (h != null && h["time"] instanceof Array) {
+            var times = h["time"];
+            _first = times.size() > 0 && times[0] instanceof Number ? times[0] : null;
+            _rows = [];
+            var names = ["swell_wave_height", "swell_wave_period", "swell_wave_direction", "sea_surface_temperature"];
+            for (var i = 0; i < times.size() && i < SEA_HOURS; i++) {
+                _rows.add([at(h, names[0], i), at(h, names[1], i), at(h, names[2], i), at(h, names[3], i),
+                    null, null, null, null]);
+            }
+        }
+        h = null;
+        om(OM_FORECAST, _pos[0].format("%.2f"), _pos[1].format("%.2f"),
+            "wind_speed_10m,wind_direction_10m,wind_gusts_10m,temperature_2m", 0, SEA_HOURS, method(:onWind));
+    }
+
+    // Vento, rajada e ar (Open-Meteo Forecast), juntos hora a hora ao mar.
+    function onWind(code as Number, data as Dictionary or String or Null) as Void {
+        logRequest(code);
+        var h = hourly(code, data);
+        data = null;
+        if (h != null && h["time"] instanceof Array) {
+            var times = h["time"];
+            if (_first == null && times.size() > 0 && times[0] instanceof Number) {
+                _first = times[0];
+                _rows = [];
+            }
+            var names = ["wind_speed_10m", "wind_direction_10m", "wind_gusts_10m", "temperature_2m"];
+            for (var i = 0; i < times.size(); i++) {
+                if (!(times[i] instanceof Number)) {
+                    continue;
+                }
+                var j = (times[i] - _first) / 3600;
+                if (j < 0 || j >= SEA_HOURS) {
+                    continue;
+                }
+                while (_rows.size() <= j) {
+                    _rows.add([null, null, null, null, null, null, null, null]);
+                }
+                for (var n = 0; n < 4; n++) {
+                    _rows[j][4 + n] = at(h, names[n], i);
+                }
+            }
+        }
+        h = null;
+        if (_first != null && _rows != null && _rows.size() > 0) {
+            Background.exit({"k" => 2, "t" => _first, "l" => _pos, "x" => _rows});
+        } else {
+            Background.exit({"k" => 0, "e" => code == 200 ? -1 : code});
+        }
+    }
+
+    // O dicionário "hourly" de uma resposta 200 do Open-Meteo, ou null.
+    private function hourly(code as Number, data) {
+        if (code == 200 && data instanceof Dictionary && data["hourly"] instanceof Dictionary) {
+            return data["hourly"];
+        }
+        return null;
+    }
+
+    // Valor i da série name (número finito) ou null.
+    private function at(h as Dictionary, name as String, i as Number) {
+        var s = h[name];
+        return s instanceof Array && i < s.size() ? num(s[i]) : null;
     }
 
     // Número vindo da rede como Float, ou null se não for número finito.
@@ -344,31 +456,33 @@ function surfStore(data) as Void {
         var now = Time.now().value();
         var kind = data["k"];
         if (kind == 1) {
-            storeValue("sgTides", {"t" => now, "d" => 1, "l" => data["l"], "x" => data["x"]});
-            Application.Storage.deleteValue("sgErr");
+            storeValue("sgTides", {"t" => now, "d" => data["d"], "l" => data["l"], "x" => data["x"]});
+            if (data["d"] == 1) {
+                Application.Storage.deleteValue("sgErr");
+            }
             Application.Storage.deleteValue("sgNet");
         } else if (kind == 2) {
             data.remove("k");
             data["r"] = now;
             storeValue("sgSea", data);
-            Application.Storage.deleteValue("sgErr");
             Application.Storage.deleteValue("sgNet");
         } else {
             var code = data["e"];
-            if (code == 401 || code == 403) {
+            var sg = data["sg"] == true;
+            if (sg && (code == 401 || code == 403)) {
                 storeValue("sgErr", "KEY?");
                 storeValue("sgErrT", now);
                 var key = surfKey();
                 storeValue("sgKeyH", key == null ? 0 : key.hashCode());
-            } else if (code == 402 || code == 429) {
+                // as marés passam já ao Open-Meteo, sem esperar 3 h
+                Application.Storage.deleteValue("sgTry");
+            } else if (sg && (code == 402 || code == 429)) {
                 storeValue("sgErr", "QUOTA");
                 storeValue("sgErrT", now);
-            } else if (code == -402 || code == -403) {
-                // Próximo pedido do mesmo tipo mais curto.
-                var sea = data["s"] == true;
-                storeValue(sea ? "sgSeaSmall" : "sgSmall", true);
-                System.println("SG resposta grande demais (" + code + "): intervalo "
-                    + (sea ? "do mar" : "das mares") + " reduzido");
+                Application.Storage.deleteValue("sgTry");
+            } else if (sg && (code == -402 || code == -403)) {
+                // Próximo pedido de marés mais curto.
+                storeValue("sgSmall", true);
             } else if (code instanceof Number) {
                 storeValue("sgNet", code);
             }
@@ -376,21 +490,6 @@ function surfStore(data) as Void {
         }
     }
     surfSchedule(false);
-}
-
-// Pedidos enviados no dia UTC atual (lado do mostrador; ver SurfService.todayLog).
-function surfSentToday() as Number {
-    var log = Application.Storage.getValue("sgLog");
-    var day = Time.now().value() / 86400;
-    var n = 0;
-    if (log instanceof Array) {
-        for (var i = 0; i < log.size(); i++) {
-            if (log[i] instanceof Number && log[i] / 86400 == day) {
-                n++;
-            }
-        }
-    }
-    return n;
 }
 
 // Definições mudadas (no relógio ou no telemóvel). Trocar de mostrador, tema, etc.
@@ -401,15 +500,21 @@ function surfSettingsChanged() as Void {
         var key = surfKey();
         if (key != null && key.hashCode() != Application.Storage.getValue("sgKeyH")) {
             Application.Storage.deleteValue("sgErr");
+            Application.Storage.deleteValue("sgTry");
         }
     }
     surfSchedule(true);
 }
 
-// Evento em segundo plano: com chave, em qualquer estilo (ao mudar para o Surf os
-// dados já lá estão); de 5 em 5 min até haver marés e mar, depois de hora a hora.
-// O número de eventos não pesa na quota: cada evento faz no máximo um pedido,
-// dentro de SG_MAX_PER_DAY e dos intervalos acima.
+// O serviço corre com a chave da Stormglass (em qualquer estilo: ao mudar para o Surf os dados já
+// lá estão) ou, sem ela, só com o estilo Surf: quem não o usa não envia a posição a ninguém.
+function surfWanted() as Boolean {
+    return surfKey() != null || Application.Properties.getValue("Style") == 2;
+}
+
+// Evento em segundo plano: de 5 em 5 min até haver marés e mar, depois de hora a hora.
+// Cada evento faz no máximo um pedido de marés ou um do mar (Marine + Forecast), dentro dos
+// intervalos do serviço; à Stormglass, no máximo SG_MAX_PER_DAY por dia.
 // kick: no arranque e ao mudar as definições, um evento já (ou assim que passarem
 // os 5 min mínimos da Garmin desde o último), em vez de esperar o intervalo inteiro.
 // Depois desse evento, surfStore e a verificação periódica da vista repõem o intervalo.
@@ -417,7 +522,7 @@ function surfSchedule(kick as Boolean) as Void {
     if (!(Toybox has :Background)) {
         return;
     }
-    if (surfKey() == null) {
+    if (!surfWanted()) {
         Background.deleteTemporalEvent();
         return;
     }
@@ -452,13 +557,10 @@ function surfSchedule(kick as Boolean) as Void {
             return;
         }
     }
-    // De 5 em 5 min só enquanto um pedido pode mesmo sair: faltam dados, há posição,
-    // sem erro (chave, quota ou rede/sem telemóvel) e com pedidos livres hoje.
-    // Nos outros casos, de hora a hora: poupa a bateria do relógio.
-    var fast = Application.Storage.getValue("sgErr") == null
-        && Application.Storage.getValue("sgNet") == null
+    // De 5 em 5 min só enquanto faltam dados, há posição e não houve erro de rede (ou sem
+    // telemóvel). Nos outros casos, de hora a hora: poupa a bateria do relógio.
+    var fast = Application.Storage.getValue("sgNet") == null
         && (surfSpot() != null || Application.Storage.getValue("loc") != null)
-        && surfSentToday() < SG_MAX_PER_DAY
         && (Application.Storage.getValue("sgTides") == null || Application.Storage.getValue("sgSea") == null);
     var every = fast ? 300 : 3600;
     if (!(current instanceof Time.Duration) || current.value() != every) {

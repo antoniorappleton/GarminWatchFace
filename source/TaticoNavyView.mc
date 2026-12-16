@@ -926,7 +926,7 @@ class TaticoNavyView extends WatchUi.WatchFace {
         return demo != null ? demo : Time.now().value();
     }
 
-    // Relê os dados da Stormglass guardados (no arranque e quando chegam dados novos).
+    // Relê os dados de surf guardados (no arranque e quando chegam dados novos).
     function reloadSurf() as Void {
         if (_style != 2) {
             _sgTides = null;
@@ -940,15 +940,15 @@ class TaticoNavyView extends WatchUi.WatchFace {
     }
 
     // Extremos da maré [[instante, altura m, 1 preia-mar / 0 baixa-mar], ...], por ordem; ou null.
-    // Sem chave não há marés; com dados de outra posição mostram-se os últimos
-    // guardados até o serviço os renovar.
+    // Da Stormglass (com chave) ou calculadas do Open-Meteo; com dados de outra posição
+    // mostram-se os últimos guardados até o serviço os renovar.
     private function surfTides() {
         var demo = demoValue(21, 2, _dark);
         if (demo != null) {
             return demo;
         }
         var d = _sgTides;
-        if (_hasKey && d instanceof Dictionary && d["x"] instanceof Array) {
+        if (d instanceof Dictionary && d["x"] instanceof Array) {
             return d["x"];
         }
         return null;
@@ -961,7 +961,7 @@ class TaticoNavyView extends WatchUi.WatchFace {
             return demo;
         }
         var d = _sgSea;
-        if (_hasKey && d instanceof Dictionary && d["x"] instanceof Array && d["x"].size() > 0) {
+        if (d instanceof Dictionary && d["x"] instanceof Array && d["x"].size() > 0) {
             return d;
         }
         return null;
@@ -983,22 +983,19 @@ class TaticoNavyView extends WatchUi.WatchFace {
         return x[i < x.size() ? i : x.size() - 1];
     }
 
-    // Aviso no lugar das próximas marés: "KEY?" sem chave ou com chave recusada,
-    // "QUOTA" com o limite diário da Stormglass atingido; sem marés ainda,
-    // "GPS?" sem posição, "ERRO n" com o último erro de rede ou "A PEDIR";
+    // Aviso no lugar das próximas marés, só enquanto não há marés: "KEY?" com a chave da
+    // Stormglass recusada ou "QUOTA" com o limite diário dela atingido (até chegarem as do
+    // Open-Meteo), "GPS?" sem posição, "ERRO n" com o último erro de rede ou "A PEDIR".
     // null se está tudo bem.
     private function surfStatus() {
         if (demoValue(20, 2, _dark) != null) {
             return null;
         }
-        if (!_hasKey) {
-            return "KEY?";
-        }
-        if (_sgErr instanceof String) {
-            return _sgErr;
-        }
         if (surfTides() != null) {
             return null;
+        }
+        if (_hasKey && _sgErr instanceof String) {
+            return _sgErr;
         }
         if (surfPosition() == null) {
             return "GPS?";
