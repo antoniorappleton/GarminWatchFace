@@ -16,9 +16,9 @@ import Toybox.Time.Gregorian;
 //   (10 pedidos por dia) permitia.
 // - Marés: a Stormglass dá os extremos astronómicos em MLLW (perto do zero das tabelas), num
 //   pedido por dia. Sem chave (ou com ela recusada ou sem quota), extremos calculados do nível do
-//   mar hora a hora do Open-Meteo (maré + meteorologia, em relação ao nível médio): horas com
-//   ~10 min de erro; em Portugal continental soma-se o nível médio (~2,0 m acima do zero
-//   hidrográfico) para as alturas ficarem perto das tabelas.
+//   mar hora a hora do Open-Meteo (maré + meteorologia). Em Portugal continental, corrigidos
+//   para as tabelas (nível médio 2,0 m acima do zero hidrográfico, +33 min): comparados com as
+//   tabelas em Cascais e Lagos, ±5 min e ±0,1 m. Noutros sítios, sem correção.
 //
 // Privacidade: a posição sai com 2 casas decimais (~1 km). Sem chave, o serviço só corre com o
 // estilo Surf ativo (quem usa os outros estilos não envia a posição a ninguém).
@@ -298,13 +298,27 @@ class SurfService extends System.ServiceDelegate {
         for (var i = 0; i < v.size(); i++) {
             lvl.add(num(v[i]));
         }
-        // Portugal continental: + nível médio acima do zero hidrográfico (Cascais 2,08 m,
-        // Leixões e Lagos ~2,0 m); noutros sítios, em relação à baixa-mar mais baixa da janela.
+        // Portugal continental: o nível médio da série (60 h, quase 5 marés) passa a ser o nível
+        // médio acima do zero hidrográfico (Cascais 2,08 m, Leixões e Lagos ~2,0 m). A série do
+        // Open-Meteo não tem média 0 (Carcavelos, 16/12: -0,36 m), por isso não basta somar 2,0.
+        // Noutros sítios, em relação à baixa-mar mais baixa da janela.
+        // Horas: em Cascais e Lagos, 32 marés de 17 a 20/12/2026 comparadas com as tabelas
+        // vinham sempre 33 min cedo (28 a 38) e as alturas a 0,1 m; soma-se esse atraso.
         var base = null;
+        var lag = 0;
         var la = _pos[0];
         var lo = _pos[1];
         if (la > 36.8 && la < 42.2 && lo > -9.6 && lo < -7.3) {
-            base = 2.0;
+            var sum = 0.0;
+            var n = 0;
+            for (var i = 0; i < lvl.size(); i++) {
+                if (lvl[i] != null) {
+                    sum += lvl[i];
+                    n++;
+                }
+            }
+            base = 2.0 - (n > 0 ? sum / n : 0.0);
+            lag = 1980;
         } else {
             for (var i = 0; i < lvl.size(); i++) {
                 if (lvl[i] != null && (base == null || -lvl[i] > base)) {
@@ -331,11 +345,18 @@ class SurfService extends System.ServiceDelegate {
             if (dx.abs() > 1) {
                 dx = 0.0;
             }
-            var t = (times[i] + dx * 3600).toNumber();
+            var t = (times[i] + dx * 3600).toNumber() + lag;
             var y = (b - (k != 0 ? s * s / (4 * k) : 0.0) + base).toFloat();
-            // ruído da meteorologia: um extremo a menos de 3 h ou 20 cm do anterior não é maré
+            // Ruído da meteorologia. Preia e baixa-mar alternam: dois extremos seguidos do mesmo
+            // tipo ficam o mais marcado. Um extremo a menos de 3 h ou 20 cm do anterior não é maré.
             if (out.size() > 0) {
                 var p = out[out.size() - 1];
+                if (p[2] == (high ? 1 : 0)) {
+                    if (high ? y > p[1] : y < p[1]) {
+                        out[out.size() - 1] = [t, y, p[2]];
+                    }
+                    continue;
+                }
                 if (t - p[0] < 10800 || (y - p[1]).abs() < 0.2) {
                     continue;
                 }

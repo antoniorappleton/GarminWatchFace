@@ -124,7 +124,34 @@ ar e água). Preia ▲18:54 2,2 m e baixa ▼00:51 1,0 m. O mostrador fica em 42
 A memória do pedido do mar não foi medida (o monkeydo desliga-se antes do 2.º evento),
 mas não houve -402/-403.
 
-**Falta no relógio:** ver se as horas das marés batem com a tabela do Instituto
+**Falta no relógio (ver a revisão abaixo):** ver se as horas das marés batem com a tabela do Instituto
 Hidrográfico (diferença esperada até ~10 min) e testar o caminho com chave.
 
 `bin/taticonavy.iq` regenerado com a chave do OneDrive. A definição da chave diz agora "(opcional, marés)".
+
+### 16/12 (revisão): marés sem chave comparadas com as tabelas
+
+**Encontrado:** as marés calculadas do Open-Meteo vinham, em Portugal continental, cerca de
+0,4 m abaixo e 33 min antes das tabelas. A nota anterior dizia "~10 min de erro" sem ter
+sido medido.
+
+**Medido:** 32 marés de 17 a 20/12/2026 em Cascais e Lagos, comparadas com as tabelas
+(tide-forecast.com, em WET). As horas vinham sempre 28 a 38 min cedo, e a série do
+Open-Meteo não tem média 0 (Carcavelos: -0,36 m).
+
+**Corrigido (`onLevel`):**
+1. Em Portugal continental, a altura soma `2,0 − média da série` (60 h, quase 5 marés),
+   em vez de 2,0 fixo.
+2. Às horas somam-se 33 min.
+3. Preia e baixa-mar passam a alternar: dois extremos seguidos do mesmo tipo (ruído da
+   meteorologia) ficam o mais marcado.
+
+Resultado: ±5 min e ±0,1 m das tabelas. No simulador (Carcavelos) dá ▼01:24 1,4 m e
+▲07:48 2,7 m, e a tabela dá 01:25 1,44 m e 07:51 2,80 m.
+
+**Leixões fica por confirmar.** A referência do tide-forecast para Leixões não é
+coerente: o atraso desce de 85 min para 5 min em 4 dias, o que não acontece numa maré
+real. No relógio, convém comparar com a tabela do Instituto Hidrográfico, no Norte em
+especial.
+
+`bin/taticonavy.iq` gerado outra vez com a chave do OneDrive.
