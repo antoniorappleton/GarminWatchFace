@@ -155,3 +155,12 @@ real. No relógio, convém comparar com a tabela do Instituto Hidrográfico, no 
 especial.
 
 `bin/taticonavy.iq` gerado outra vez com a chave do OneDrive.
+
+
+## 2026-12-17: textos da loja, manual em PDF e preço
+
+**Pedido:** atualizar o site com a evolução das apps, preparar a venda na loja Connect IQ e fazer manuais de utilização para descarregar do aroundwise.pt.
+
+**Feito:** textos da loja revistos em `store/` (descrição PT/EN, novidades, link do manual, secção "Preço"). Manual em PDF: https://aroundwise.pt/uploads/manuais/tatico-navy.pdf (fonte em `appleton-labs-site/manuais/`). Regras de venda da Garmin em `appleton-labs-site/VENDA-APPS-GARMIN.md`: a Garmin fica com 15% do preço sem IVA; a taxa anual (100 USD) e a candidatura a merchant estão por confirmar no portal.
+
+**Decisão sugerida:** o Surf usa o Open-Meteo gratuito (não comercial): para vender, plano comercial, ou o Surf numa app grátis à parte, ou manter grátis. Ficha nova: store/DESCRICAO.md.
