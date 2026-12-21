@@ -164,3 +164,14 @@ especial.
 **Feito:** textos da loja revistos em `store/` (descrição PT/EN, novidades, link do manual, secção "Preço"). Manual em PDF: https://aroundwise.pt/uploads/manuais/tatico-navy.pdf (fonte em `appleton-labs-site/manuais/`). Regras de venda da Garmin em `appleton-labs-site/VENDA-APPS-GARMIN.md`: a Garmin fica com 15% do preço sem IVA; a taxa anual (100 USD) e a candidatura a merchant estão por confirmar no portal.
 
 **Decisão sugerida:** o Surf usa o Open-Meteo gratuito (não comercial): para vender, plano comercial, ou o Surf numa app grátis à parte, ou manter grátis. Ficha nova: store/DESCRICAO.md.
+
+
+## 2026-12-21: há risco de falta de memória?
+
+**Pedido:** ver, em todos os projetos, se há situações em que a memória possa dar erro.
+
+**Resposta:** não se encontrou nenhuma no que foi medido. No simulador: mostrador no estilo Surf com
+16,6 a 17,5 KB livres; serviço em 2.º plano com 11,0 KB (marés) e 10,6 KB (mar) livres ao
+terminar. O código não mudou.
+
+**Por medir:** os estilos Navy, Zulu e Stencil, o caminho com chave Stormglass, e o relógio.
