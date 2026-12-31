@@ -175,3 +175,23 @@ especial.
 terminar. O código não mudou.
 
 **Por medir:** os estilos Navy, Zulu e Stencil, o caminho com chave Stormglass, e o relógio.
+
+
+## 2026-12-31: marés sem chave, os +33 min saíram
+
+**Pedido:** o utilizador via preias-mar diferentes das do próprio Garmin, em dois sítios.
+
+**Medido:** 7 dias (31/12 a 6/1) de tabelas de 9 portos (tide-forecast.com, WET, MLLW: Viana,
+Leixões, Aveiro, Figueira, Peniche, Cascais, Sines, Lagos, Faro) contra o nível do mar do
+Open-Meteo. Sem nenhum acerto das horas: ±5 min em Viana, Figueira, Peniche, Cascais, Sines e
+Lagos; Aveiro -10 min, Faro -15 min; amplitude a ±6 %. Os +33 min de 16/12 punham a maré ~30 min
+atrasada: pedidos outra vez, os dias 17-20/12 já batem com as tabelas (o Open-Meteo mudou os
+dados). Leixões não serve de referência: o tide-forecast dá 2,45 m de amplitude (Viana, a
+50 km, 1,52 m) e horas que saltam ±69 min.
+
+**Corrigido (`onLevel`):** sem o atraso; a altura continua acima do zero hidrográfico
+(2,0 − média da série). O ATMOS IQ passou a usar o mesmo zero (as duas apps dão agora as
+mesmas horas e alturas). `bin/taticonavy.iq` gerado com a chave do OneDrive.
+
+**Risco:** se o Open-Meteo voltar a mudar, as horas mudam com ele. A solução de fundo é a
+previsão astronómica com as constantes harmónicas dos portos (como as tabelas e o Garmin).

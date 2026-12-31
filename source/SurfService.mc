@@ -17,8 +17,8 @@ import Toybox.Time.Gregorian;
 // - Marés: a Stormglass dá os extremos astronómicos em MLLW (perto do zero das tabelas), num
 //   pedido por dia. Sem chave (ou com ela recusada ou sem quota), extremos calculados do nível do
 //   mar hora a hora do Open-Meteo (maré + meteorologia). Em Portugal continental, corrigidos
-//   para as tabelas (nível médio 2,0 m acima do zero hidrográfico, +33 min): comparados com as
-//   tabelas em Cascais e Lagos, ±5 min e ±0,1 m. Noutros sítios, sem correção.
+//   para as tabelas (nível médio 2,0 m acima do zero hidrográfico): comparados a 31/12 com as
+//   tabelas de 9 portos, ±5 min (Aveiro e Faro até 15 min) e ±0,1 m. Noutros sítios, sem correção.
 //
 // Privacidade: a posição sai com 2 casas decimais (~1 km). Sem chave, o serviço só corre com o
 // estilo Surf ativo (quem usa os outros estilos não envia a posição a ninguém).
@@ -302,10 +302,11 @@ class SurfService extends System.ServiceDelegate {
         // médio acima do zero hidrográfico (Cascais 2,08 m, Leixões e Lagos ~2,0 m). A série do
         // Open-Meteo não tem média 0 (Carcavelos, 16/12: -0,36 m), por isso não basta somar 2,0.
         // Noutros sítios, em relação à baixa-mar mais baixa da janela.
-        // Horas: em Cascais e Lagos, 32 marés de 17 a 20/12/2026 comparadas com as tabelas
-        // vinham sempre 33 min cedo (28 a 38) e as alturas a 0,1 m; soma-se esse atraso.
+        // Horas: sem acerto. A 17-20/12/2026 o Open-Meteo vinha 33 min cedo em Cascais e Lagos e
+        // somavam-se 33 min; a 31/12 os mesmos dias, pedidos outra vez, já batiam com as tabelas
+        // (o Open-Meteo mudou), e os 33 min punham a maré meia hora atrasada. Medido a 31/12 em
+        // 9 portos (Viana a Faro, 31/12 a 6/1): ±5 min (Aveiro -10, Faro -15), amplitude ±6 %.
         var base = null;
-        var lag = 0;
         var la = _pos[0];
         var lo = _pos[1];
         if (la > 36.8 && la < 42.2 && lo > -9.6 && lo < -7.3) {
@@ -318,7 +319,6 @@ class SurfService extends System.ServiceDelegate {
                 }
             }
             base = 2.0 - (n > 0 ? sum / n : 0.0);
-            lag = 1980;
         } else {
             for (var i = 0; i < lvl.size(); i++) {
                 if (lvl[i] != null && (base == null || -lvl[i] > base)) {
@@ -345,7 +345,7 @@ class SurfService extends System.ServiceDelegate {
             if (dx.abs() > 1) {
                 dx = 0.0;
             }
-            var t = (times[i] + dx * 3600).toNumber() + lag;
+            var t = (times[i] + dx * 3600).toNumber();
             var y = (b - (k != 0 ? s * s / (4 * k) : 0.0) + base).toFloat();
             // Ruído da meteorologia. Preia e baixa-mar alternam: dois extremos seguidos do mesmo
             // tipo ficam o mais marcado. Um extremo a menos de 3 h ou 20 cm do anterior não é maré.

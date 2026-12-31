@@ -110,10 +110,10 @@ Funciona sem chave nem conta. Cada fonte vem de onde a previsão é melhor:
   (API v2), em relação ao MLLW, o datum mais próximo do zero hidrográfico das tabelas
   portuguesas. Sem chave (ou com a chave recusada ou sem quota), as preias e baixa-mares são
   calculadas do nível do mar hora a hora do Open-Meteo. Em Portugal continental são
-  acertadas às tabelas (nível médio 2,0 m acima do zero hidrográfico e +33 min, o atraso
-  medido): em Cascais e Lagos, de 17 a 20/12/2026, ficaram a ±5 min e ±0,1 m das tabelas.
-  Noutros sítios, sem acerto: as horas podem vir meia hora ou mais cedo e as alturas contam
-  a partir da baixa-mar mais baixa das 48 h.
+  acertadas às tabelas (nível médio 2,0 m acima do zero hidrográfico); as horas vêm como o
+  Open-Meteo as dá. Comparadas a 31/12/2026 com as tabelas de 9 portos (Viana a Faro, 7 dias):
+  ±5 min (Aveiro e Faro até 15 min) e ±0,1 m. Noutros sítios as alturas contam a partir da
+  baixa-mar mais baixa das 48 h.
 
 Nas definições do mostrador, na app Connect IQ do telemóvel:
 
