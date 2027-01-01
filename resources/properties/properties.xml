@@ -1,8 +1,6 @@
 <properties>
     <property id="Style" type="number">0</property>
     <property id="Theme" type="number">0</property>
-    <property id="ShowDTG" type="boolean">true</property>
-    <property id="ShowCoordinates" type="boolean">true</property>
     <property id="CoordFormat" type="number">1</property>
     <property id="ShowSignature" type="boolean">true</property>
     <property id="TemperatureUnit" type="number">0</property>
@@ -12,10 +10,6 @@
     <!-- Navy: 0 calendário, 1 passos (ver navyFields em TaticoNavyView.mc) -->
     <property id="NavyField1" type="number">0</property>
     <property id="NavyField2" type="number">1</property>
-    <property id="ZuluBubble1" type="number">6</property>
-    <property id="ZuluBubble2" type="number">7</property>
-    <property id="ZuluField1" type="number">0</property>
-    <property id="ZuluField2" type="number">1</property>
     <!-- Surf: chave da Stormglass e posição fixa da praia (texto; vazio = última posição conhecida) -->
     <property id="StormglassKey" type="string"></property>
     <property id="SpotLat" type="string"></property>

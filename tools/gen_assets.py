@@ -1,15 +1,17 @@
 """Gera os recursos gráficos do Tático Navy (ecrã de 176 x 176 px, 1 bit).
 
 Tudo o que o mostrador desenha, exceto os ponteiros, vem de fontes de píxeis:
-  f9, f13, f17   texto (DejaVu Sans Condensed Bold, limiar fixo, sem cinzentos)
-  f28            HHMM + fuso do Zulu; altura e período do Surf
+  f9, f13        texto (DejaVu Sans Condensed Bold, limiar fixo, sem cinzentos)
+  f28            altura e período do Surf
   f22            hora do Surf e xadrez do gráfico da maré
-  f46            dia do DTG do Zulu, já em xadrez ("cinzento"), nas duas paridades
   icons          setas de vento, fases da lua, triângulos, passos, serra, bússola
   ring           anel das marcas dos mostradores analógicos, em 4 mosaicos de 88 px
   stday, stsmall, stbrand
                  estilo Stencil: dia do mês, dia da semana e mês, "appleton"
                  (fontes OFL em tools/fonts; ver stencil_fonts)
+  zutime, zuday, zusmall
+                 estilo Zulu, em Teko 500: hora, dia do mês, dia da semana e mês
+                 (tools/fonts/Teko-Medium.ttf; ver zulu_fonts)
 
 Uso:  python tools/gen_assets.py     (a partir da pasta do projeto)
 Requer: Pillow e numpy, e o ficheiro DejaVuSansCondensed-Bold.ttf nesta pasta
@@ -83,18 +85,6 @@ def stencil_font(name, size, chars, large=False):
                 mask[:h // 2, w // 2:w // 2 + cut] = False
         result.append((code, mask, xo, yo, adv))
     return name, 34 if large else lh, 34 if large else base, result
-
-
-def checker(glyphs):
-    """Dígitos em xadrez, nas duas paridades: '0'-'9' para origem (x + y) par, 'a'-'j' para ímpar.
-    Assim o xadrez fica sempre alinhado ao ecrã, seja qual for a posição do dígito."""
-    out = []
-    for parity, first in ((1, ord("0")), (0, ord("a"))):
-        for code, mask, xo, yo, adv in glyphs:
-            yy, xx = np.mgrid[0:mask.shape[0], 0:mask.shape[1]]
-            lit = mask & (((xx + xo + yy + yo) % 2) == parity)
-            out.append((first + code - ord("0"), lit, xo, yo, adv))
-    return out
 
 
 # ---------- Ícones ----------
@@ -292,15 +282,17 @@ def ink(font, ch):
             int(xs.min()) - pad, int(ys.min()) - pad, adv)
 
 
-def ink_font(name, ttf, size, chars, track, tabular="", ref=None, natural=False):
+def ink_font(name, ttf, size, chars, track, tabular="", ref=None, natural=False, top=None):
     """Fonte cuja altura de linha é a altura da tinta (de ref, ou de todos os glifos):
     assim TEXT_JUSTIFY_VCENTER centra a tinta e não a caixa da fonte.
     Os glifos de tabular ficam numa célula da largura do maior, ao centro.
-    Com natural, o espaçamento é o do tipo; senão, tinta + track (track/2 de cada lado)."""
+    Com natural, o espaçamento é o do tipo; senão, tinta + track (track/2 de cada lado).
+    Com top, a caixa começa no topo da tinta desses glifos (os acentos): o relógio corta
+    o que ficar acima da caixa (yoffset negativo)."""
     font = ImageFont.truetype(ttf, size)
     g = {ch: ink(font, ch) for ch in chars}
     ref = ref or chars
-    top = min(g[c][2] for c in ref)
+    y_top = min(g[c][2] for c in (top or ref))
     bottom = max(g[c][2] + g[c][0].shape[0] for c in ref)
     cell = max((g[c][0].shape[1] for c in tabular), default=0)
     glyphs = []
@@ -313,8 +305,8 @@ def ink_font(name, ttf, size, chars, track, tabular="", ref=None, natural=False)
             xo, adv = track // 2 + (cell - w) // 2, cell + track
         else:
             xo, adv = track // 2, w + track
-        glyphs.append((ord(ch), m, xo, y0 - top, adv))
-    return name, bottom - top, bottom - top, glyphs
+        glyphs.append((ord(ch), m, xo, y0 - y_top, adv))
+    return name, bottom - y_top, bottom - y_top, glyphs
 
 
 def stencil_fonts():
@@ -324,6 +316,24 @@ def stencil_fonts():
     write_font(*ink_font("stbrand", BRAND_TTF, BRAND_SIZE, "aelnopt", 0, natural=True))
 
 
+# ---------- Zulu (2.º estilo) ----------
+# Teko 500, instância estática da fonte variável da Google Fonts (OFL):
+#   fonttools varLib.instancer "Teko[wght].ttf" wght=500 -o tools/fonts/Teko-Medium.ttf
+ZULU_TTF = os.path.join(TOOLS, "fonts", "Teko-Medium.ttf")
+ZULU_TIME = 84     # hora: "00:00" fica com 162 px (limite: 164 px)
+ZULU_DAY = 26      # dia do mês, na janela
+ZULU_SMALL = 11    # dia da semana e mês, na janela (PT, ES e EN)
+
+
+def zulu_fonts():
+    """Hora e data do Zulu."""
+    write_font(*ink_font("zutime", ZULU_TTF, ZULU_TIME, DIGITS + ":", 4, tabular=DIGITS, ref=DIGITS))
+    write_font(*ink_font("zuday", ZULU_TTF, ZULU_DAY, DIGITS, 2))
+    # A caixa começa no topo dos acentos; as maiúsculas ficam 3 px abaixo
+    # (ver drawZulu em TaticoNavyView.mc).
+    write_font(*ink_font("zusmall", ZULU_TTF, ZULU_SMALL, UPPER + "ÁÉ", 1, ref="EHT", top="ÁÉEHT"))
+
+
 if __name__ == "__main__":
     # Símbolo de grau desenhado à mão (anel de 5 px), como na folha de design.
     ring5 = art(".###.", "#...#", "#...#", "#...#", ".###.")
@@ -331,9 +341,7 @@ if __name__ == "__main__":
     ring4 = art(".##.", "#..#", "#..#", ".##.")
     write_font(*text_font("f9", 9, TEXT, degree=(ring4, 0, 2, 5)))
     write_font(*text_font("f13", 13, TEXT, degree=(ring5[1:, 1:] | ring5[:-1, :-1], 1, 3, 6)))
-    # f17 também serve a linha 1 da janela: precisa das unidades e dos rumos.
-    write_font(*text_font("f17", 17, DIGITS + "-%/KTNESWZkmhft", degree=(ring5, 2, 3, 8)))
-    # f28: HHMM do Zulu; o Surf usa também "." e "-" (altura e período da ondulação).
+    # f28: altura e período da ondulação do Surf.
     write_font(*text_font("f28", 28, DIGITS + UPPER + ".-"))
     # f22: hora do Surf, mais o bloco em xadrez que enche a curva da maré
     # ('#': 145 x 18 px, aceso onde (x + y) do ecrã é par quando desenhado em (16, 109)).
@@ -341,16 +349,9 @@ if __name__ == "__main__":
     yy, xx = np.mgrid[0:18, 0:145]
     glyphs.append((ord("#"), ((xx + 16 + yy + 109) % 2) == 0, 0, 0, 145))
     write_font(name, lh, base, glyphs)
-    name, lh, base, glyphs = text_font("f46", 46, DIGITS)  # dia do DTG do Zulu, em xadrez
-    write_font(name, lh, base, checker(glyphs))
     write_font(*icon_font())
     write_font(*ring_font())
-    name, lh, base, glyphs = stencil_font("stencil34", 46, DIGITS + "Z", large=True)
-    # Keep solid time digits; map checkerboard day digits to A-J / a-j.
-    day_glyphs = checker(glyphs[:10])
-    day_glyphs = [(code + 17 if ord("0") <= code <= ord("9") else code,
-                   mask, xo, yo, adv) for code, mask, xo, yo, adv in day_glyphs]
-    write_font(name, lh, base, glyphs + day_glyphs)
     for size in (9, 13, 17):
         write_font(*stencil_font(f"stencil{size}", size, TEXT + "°"))
     stencil_fonts()
+    zulu_fonts()

@@ -20,24 +20,26 @@ import Toybox.Weather;
 //           (por omissão, próximo evento e passos);
 //           sem ponteiros: anel de azimutes com a hora e os minutos em grande;
 //           subjanela sem dados (o anel continua por baixo dela)
-//   1 Zulu  digital, claro ou escuro
+//   1 Zulu  digital, claro ou escuro: só a hora ao centro e a data na janela
+//           (dia da semana, dia, mês), em Teko 500; "appleton" em baixo
 //   2 Surf  digital, claro ou escuro: ondulação, gráfico da maré, água,
 //           pôr do sol e vento na subjanela
 //   3 Stencil  analógico minimalista, claro ou escuro: dois ponteiros, a data
 //           (abaixo do centro) e "appleton"; subjanela sem dados
 //
 // Com notificações por ver, cada estilo tem um sinal que pisca de segundo a segundo:
-// o triângulo das 12h (Navy), o sol da serra (Zulu) e "appleton" (Surf e Stencil).
+// o triângulo das 12h (Navy) e "appleton" (Zulu, Surf e Stencil).
 //
-// As posições do Navy e do Zulu são as da folha de design (tatico-navy-folha.png),
-// píxel a píxel; as do Surf, as da tabela do estilo Surf (ecrã de 176 px).
+// As posições do Navy são as da folha de design (tatico-navy-folha.png), píxel a
+// píxel; as do Surf, as da tabela do estilo Surf (ecrã de 176 px); as do Zulu, as do
+// mock-up do Zulu em Teko (docs/PROMPT_ZULU_TEKO.md).
 // Todo o texto, ícones e marcas vêm de fontes de píxeis geradas por
 // tools/gen_assets.py; as setas e as curvas são desenhadas.
 //
 // Campos (ids usados em value() e nas definições):
 //   0 altitude  1 pressão  2 temperatura  3 chuva  4 vento
 //   5 nascer do sol  6 pôr do sol  7 lua  8 azimute  9 vazio
-//   10 coordenadas  13 rumo cardinal  14 dia UTC  15 HHMMZ  18 bateria
+//   10 coordenadas  18 bateria
 //   25 próximo evento  26 passos  27 data ("SEG 16 NOV")
 class TaticoNavyView extends WatchUi.WatchFace {
 
@@ -47,35 +49,32 @@ class TaticoNavyView extends WatchUi.WatchFace {
     private var _fg = Graphics.COLOR_BLACK;
     private var _bg = Graphics.COLOR_WHITE;
 
-    private var _showDTG = true;
-    private var _showCoordinates = true;
     private var _coordFormat = 1;
     private var _showSignature = true;
     private var _temperatureUnit = 0;
     private var _altitudeUnit = 0;
     private var _pressureUnit = 0;
     private var _speedUnit = 0;
-    private var _bubbleA = 2;
-    private var _bubbleB = 3;
-    private var _fieldA = 0;    // campos do Zulu
-    private var _fieldB = 1;
     private var _navyA = 25;    // campos do Navy: acima e abaixo da data
     private var _navyB = 26;
 
     private var _f9 = null;
     private var _f13 = null;
-    private var _f17 = null;
     private var _icons = null;
     private var _ring = null;   // só nos estilos analógicos
-    private var _f28 = null;    // HHMMZ do Zulu; ondulação no Surf
-    private var _f46 = null;
+    private var _f28 = null;    // Surf: ondulação
     private var _f22 = null;    // Surf: hora e xadrez da maré; Navy: hora e minutos
 
     private var _sx = 113;      // canto da caixa da subjanela (62 x 62 px)
     private var _sy = 7;
     private var _laidOut = false;
 
-    // Stencil: fontes e textos da data já feitos (mudam uma vez por dia).
+    // Zulu: hora, dia do mês, dia da semana e mês (Teko 500).
+    private var _zuTime = null;
+    private var _zuDay = null;
+    private var _zuSmall = null;
+
+    // Stencil: fontes. Stencil e Zulu: textos da data já feitos (mudam uma vez por dia).
     private var _stDay = null;
     private var _stSmall = null;
     private var _stBrand = null;
@@ -153,35 +152,30 @@ class TaticoNavyView extends WatchUi.WatchFace {
             _theme = demo ? 2 : 1;
         }
         applyTheme();
-        _showDTG = propertyEnabled("ShowDTG", true);
-        _showCoordinates = propertyEnabled("ShowCoordinates", true);
         _coordFormat = setting("CoordFormat", 1);
         _showSignature = propertyEnabled("ShowSignature", true);
         _temperatureUnit = setting("TemperatureUnit", 2);
         _altitudeUnit = setting("AltitudeUnit", 2);
         _pressureUnit = setting("PressureUnit", 1);
         _speedUnit = setting("SpeedUnit", 1);
-        var bubbleFields = [2, 3, 4, 7, 18, 0, 8, 13, 9];
-        // Navy: as duas linhas acima e abaixo da data; Zulu: janela e dois campos.
-        // O Surf é fixo.
+        // Navy: as duas linhas acima e abaixo da data. O Zulu e o Surf são fixos.
+        // (ZuluBubble1/2, ZuluField1/2, ShowDTG e ShowCoordinates, de versões
+        // anteriores, ficam guardadas no relógio mas já não se leem.)
         var navyFields = [25, 26, 18, 2, 3, 4, 0, 1, 5, 6, 7, 8, 10, 9];
         _navyA = navyFields[setting("NavyField1", 13)];
         _navyB = navyFields[setting("NavyField2", 13)];
-        _bubbleA = bubbleFields[setting("ZuluBubble1", 8)];
-        _bubbleB = bubbleFields[setting("ZuluBubble2", 8)];
-        _fieldA = setting("ZuluField1", 9);
-        _fieldB = setting("ZuluField2", 9);
         _hasKey = surfKey() != null;
         _spot = surfSpot();
         reloadSurf();
 
         _ring = null;
         _f28 = null;
-        _f46 = null;
+        _zuTime = null;
+        _zuDay = null;
+        _zuSmall = null;
         _f22 = null;
         _f9 = null;
         _f13 = null;
-        _f17 = null;
         _icons = null;
         _stDay = null;
         _stSmall = null;
@@ -198,13 +192,15 @@ class TaticoNavyView extends WatchUi.WatchFace {
             return;
         }
         _f9 = WatchUi.loadResource(Rez.Fonts.F9);
-        _f13 = WatchUi.loadResource(Rez.Fonts.F13);
-        _f17 = WatchUi.loadResource(Rez.Fonts.F17);
-        _icons = WatchUi.loadResource(Rez.Fonts.Icons);
         if (_style == 1) {
-            _f46 = WatchUi.loadResource(Rez.Fonts.Stencil34);
+            // Zulu: as suas três fontes e f9 para "appleton".
+            _zuTime = WatchUi.loadResource(Rez.Fonts.ZuTime);
+            _zuDay = WatchUi.loadResource(Rez.Fonts.ZuDay);
+            _zuSmall = WatchUi.loadResource(Rez.Fonts.ZuSmall);
             return;
         }
+        _f13 = WatchUi.loadResource(Rez.Fonts.F13);
+        _icons = WatchUi.loadResource(Rez.Fonts.Icons);
         if (_style == 2) {
             _f28 = WatchUi.loadResource(Rez.Fonts.F28);    // altura e período da ondulação
             _f22 = WatchUi.loadResource(Rez.Fonts.F22);    // hora e xadrez da maré
@@ -234,6 +230,10 @@ class TaticoNavyView extends WatchUi.WatchFace {
             drawStencil(dc);  // sem meteorologia nem atividade
             return;
         }
+        if (_style == 1) {
+            drawZulu(dc);     // idem
+            return;
+        }
         _cond = Weather.getCurrentConditions();
         if (demoValue(24, _style, _dark) == true) {
             _cond = null;  // só em testes: relógio sem meteorologia
@@ -242,9 +242,6 @@ class TaticoNavyView extends WatchUi.WatchFace {
         if (_style == 2) {
             drawSurf(dc);
             drawSurfSubscreen(dc);
-        } else if (_style == 1) {
-            drawZulu(dc);
-            drawSubscreen(dc);
         } else {
             drawAnalog(dc);  // inclui a subjanela
         }
@@ -478,54 +475,90 @@ class TaticoNavyView extends WatchUi.WatchFace {
 
     // ---------- Zulu ----------
 
+    // Só a hora, numa linha ao centro, e a data na janela, em Teko 500; "appleton"
+    // em baixo (se ligado), que pisca com notificações. Sem meteorologia nem atividade.
+    // As fontes do Zulu têm a altura da tinta: VCENTER centra o texto.
     private function drawZulu(dc as Dc) as Void {
+        if (_zuTime == null) {
+            return;
+        }
+        var clock = System.getClockTime();
+        var hour = clock.hour;
+        var min = clock.min;
+        var is24 = System.getDeviceSettings().is24Hour;
+        var demo = demoValue(30, 1, _dark);
+        if (demo != null) {
+            hour = demo;
+            min = demoValue(31, 1, _dark);
+            is24 = demoValue(35, 1, _dark);
+        }
+        // 24 h: "HH:MM", com zero à esquerda; 12 h: "H:MM", sem zero.
+        var h = hour;
+        var time;
+        if (is24) {
+            time = h.format("%02d");
+        } else {
+            h = h % 12;
+            time = (h == 0 ? 12 : h).toString();
+        }
+        time += ":" + min.format("%02d");
+
+        var info = Gregorian.info(Time.now(), Time.FORMAT_SHORT);
+        var wd = info.day_of_week as Number;
+        var md = info.day as Number;
+        var mo = info.month as Number;
+        var d = demoValue(32, 1, _dark);  // [dia da semana, dia, mês]
+        if (d instanceof Array) {
+            wd = d[0];
+            md = d[1];
+            mo = d[2];
+        }
+        var dateKey = mo * 32 + md;
+        if (dateKey != _stDate) {
+            _stDate = dateKey;
+            // strings.xml: "DOM SEG ..." e "JAN FEV ...", 4 caracteres por nome.
+            // Em espanhol e inglês, se o relógio estiver nessa língua; senão, português.
+            var lang = System.getDeviceSettings().systemLanguage;
+            var demoLang = demoValue(36, 1, _dark);
+            if (demoLang != null) {
+                lang = demoLang;
+            }
+            var es = lang == System.LANGUAGE_SPA;
+            var en = lang == System.LANGUAGE_ENG;
+            var names = WatchUi.loadResource(es ? Rez.Strings.ZuluDaysSpa
+                : (en ? Rez.Strings.ZuluDaysEng : Rez.Strings.ZuluDays)) as String;
+            _stWeekday = names.substring(wd * 4 - 4, wd * 4 - 1);
+            _stMday = md.format("%02d");
+            names = WatchUi.loadResource(es ? Rez.Strings.ZuluMonthsSpa
+                : (en ? Rez.Strings.ZuluMonthsEng : Rez.Strings.ZuluMonths)) as String;
+            _stMonth = names.substring(mo * 4 - 4, mo * 4 - 1);
+        }
+
+        var just = Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER;
         dc.setColor(_fg, Graphics.COLOR_TRANSPARENT);
-        drawZuluField(dc, 46, _fieldA);
-        drawZuluField(dc, 88, _fieldB);
-
-        if (_showDTG) {
-            // Dia e HHMMZ com a mesma altura de 34 px e pontes stencil.
-            // 7 glifos de 21 px, mais 7 px entre a data e a hora: 154 px.
-            // Xadrez alinhado ao ecrã: dia cinzento, hora sólida nos dois temas.
-            var day = value(14);
-            for (var i = 0; i < day.length(); i++) {
-                var x = 12 + 21 * i;
-                var first = (x + 77) % 2 == 1 ? 65 : 97;
-                var digit = (first + day.substring(i, i + 1).toNumber()).toChar().toString();
-                text(dc, x, 77, _f46, digit);
-            }
-            text(dc, 61, 77, _f46, value(15));
-        }
-
-        if (_showCoordinates) {
-            centered(dc, 88, 121, _f13, value(10));
-        }
-        if (_showSignature) {
-            text(dc, 60, 139, _icons, "m");
-            if (blinkOff()) {
-                drawSun(dc, false);
-            }
-            text(dc, 67, 158, _f9, "appleton");
+        dc.drawText(88, 112, _zuTime, time, just);  // centro da tinta dos algarismos
+        // Data na janela, sem disco nem anel: dia da semana, dia do mês e mês, com as
+        // maiúsculas (8 px) centradas em cy - 16 e cy + 18. A caixa de zusmall começa
+        // no topo do acento, 3 px acima das maiúsculas: desenha-se pelo topo.
+        var cx = _sx + 31;
+        var cy = _sy + 31;
+        dc.drawText(cx, cy - 23, _zuSmall, _stWeekday, Graphics.TEXT_JUSTIFY_CENTER);
+        dc.drawText(cx, cy + 1, _zuDay, _stMday, just);
+        dc.drawText(cx, cy + 11, _zuSmall, _stMonth, Graphics.TEXT_JUSTIFY_CENTER);
+        if (_showSignature && !blinkOff()) {
+            drawSignature(dc);
         }
     }
 
-    // Sol da serra (colunas 49–55, linhas 0–6 do ícone "m"): aceso ou apagado,
-    // para o sinal de notificações. Nessa caixa o ícone só tem o sol.
-    private function drawSun(dc as Dc, on) as Void {
-        dc.setColor(_bg, Graphics.COLOR_TRANSPARENT);
-        dc.fillRectangle(109, 139, 7, 7);
-        dc.setColor(_fg, Graphics.COLOR_TRANSPARENT);
-        if (on) {
-            dc.setClip(109, 139, 7, 7);
-            text(dc, 60, 139, _icons, "m");
-            dc.clearClip();
-        }
+    // "appleton" em baixo, ao centro (9 px, topo em y = 161), como no Surf.
+    private function drawSignature(dc as Dc) as Void {
+        text(dc, (177 - dc.getTextWidthInPixels("appleton", _f9)) / 2, 161, _f9, "appleton");
     }
 
     // ---------- Sinal de notificações ----------
     //
-    // Com notificações por ver, o triângulo das 12h (Navy), o sol da serra
-    // (Zulu) e "appleton" (Surf e Stencil) piscam: apagados nos segundos ímpares.
+    // Com notificações por ver, o triângulo das 12h (Navy) e "appleton" (Zulu,
+    // Surf e Stencil) piscam: apagados nos segundos ímpares.
     // O relógio só diz quantas notificações tem; o sinal para quando a lista fica
     // vazia. Em repouso, onUpdate só corre de minuto a minuto; onPartialUpdate
     // redesenha só a área do sinal a cada segundo.
@@ -562,7 +595,7 @@ class TaticoNavyView extends WatchUi.WatchFace {
             }
             drawStencilHands(dc);
             dc.clearClip();
-        } else if (_style == 2 && _showSignature) {
+        } else if ((_style == 2 || _style == 1) && _showSignature) {
             // "appleton" em baixo (9 px, topo em y = 161): nada mais nessa área
             var w = dc.getTextWidthInPixels("appleton", _f9);
             var x = (177 - w) / 2;
@@ -578,26 +611,6 @@ class TaticoNavyView extends WatchUi.WatchFace {
             dc.setClip(82, 2, 13, 12);  // linhas 0–11 do triângulo; a base fica
             drawTriangle(dc, off);       // (por baixo há o contorno da hora)
             dc.clearClip();
-        } else if (_style == 1 && _showSignature) {
-            dc.setClip(109, 139, 7, 7);
-            drawSun(dc, !off);
-            dc.clearClip();
-        }
-    }
-
-    private function drawZuluField(dc as Dc, cx, id) as Void {
-        if (id != 9) {
-            // A seta do vento vai junto à sigla, para o valor não ficar mais largo.
-            var label = fieldLabel(id);
-            var arrow = id == 4 ? fieldIcon(id) : null;
-            if (arrow != null) {
-                var left = (2 * cx + 1 - dc.getTextWidthInPixels(label, _f9) - 12) / 2;
-                text(dc, left, 30, _f9, label);
-                text(dc, left + dc.getTextWidthInPixels(label, _f9) + 2, 31, _icons, arrow);
-            } else {
-                centered(dc, cx, 30, _f9, label);
-            }
-            centered(dc, cx, 40, _f13, fieldText(id));
         }
     }
 
@@ -1013,48 +1026,6 @@ class TaticoNavyView extends WatchUi.WatchFace {
         return _cond != null ? _cond.windBearing : null;
     }
 
-    // ---------- Subjanela ----------
-
-    // Fundo invertido em relação ao mostrador.
-    private function drawSubscreen(dc as Dc) as Void {
-        var cx = _sx + 31;
-        dc.setColor(_fg, _fg);
-        dc.fillCircle(cx, _sy + 31, 31);
-        dc.setColor(_bg, Graphics.COLOR_TRANSPARENT);
-
-        // Linha 1: fonte de 17 px, descendo de tamanho se não couber no círculo.
-        // "Sem dados" (9) deixa a linha vazia.
-        if (_bubbleA != 9) {
-            drawBubbleTop(dc, cx);
-        }
-        if (_bubbleB != 9) {
-            drawBubbleBottom(dc, cx);
-        }
-    }
-
-    private function drawBubbleTop(dc as Dc, cx) as Void {
-        var top = fieldText(_bubbleA);
-        var icon = fieldIcon(_bubbleA);
-        if (iconTextWidth(dc, _f17, top, icon) <= 48) {
-            iconText(dc, cx, _sy + 11, _f17, top, icon);
-        } else if (iconTextWidth(dc, _f13, top, icon) <= 52) {
-            iconText(dc, cx, _sy + 14, _f13, top, icon);
-        } else {
-            iconText(dc, cx, _sy + 16, _f9, top, icon);
-        }
-    }
-
-    // Linha 2: 13 px, ou 9 px se não couber.
-    private function drawBubbleBottom(dc as Dc, cx) as Void {
-        var bottom = fieldText(_bubbleB);
-        var icon = fieldIcon(_bubbleB);
-        if (iconTextWidth(dc, _f13, bottom, icon) <= 54) {
-            iconText(dc, cx, _sy + 34, _f13, bottom, icon);
-        } else {
-            iconText(dc, cx, _sy + 36, _f9, bottom, icon);
-        }
-    }
-
     // Ícone que acompanha um campo: seta do vento.
     private function fieldIcon(id) {
         if (id == 4) {
@@ -1062,26 +1033,6 @@ class TaticoNavyView extends WatchUi.WatchFace {
             return arrow.length() > 0 ? arrow : null;
         }
         return null;
-    }
-
-    private function iconTextWidth(dc as Dc, font, str, icon) as Number {
-        var w = dc.getTextWidthInPixels(str, font);
-        return icon == null ? w : w + (icon.toCharArray()[0] >= 'M' ? 15 : 12);
-    }
-
-    // Ícone + texto centrados em cx; o ícone fica alinhado ao meio dos algarismos.
-    private function iconText(dc as Dc, cx, y, font, str, icon) as Void {
-        var left = (2 * cx + 1 - iconTextWidth(dc, font, str, icon)) / 2;
-        if (icon != null) {
-            text(dc, left, y + iconOffset(font), _icons, icon);
-            left += icon.toCharArray()[0] >= 'M' ? 15 : 12;
-        }
-        text(dc, left, y, font, str);
-    }
-
-    // Desvio vertical do ícone (10–11 px de altura) em relação ao topo da linha de texto.
-    private function iconOffset(font) as Number {
-        return font == _f9 ? 1 : (font == _f13 ? 3 : 5);
     }
 
     // ---------- Texto ----------
@@ -1125,7 +1076,7 @@ class TaticoNavyView extends WatchUi.WatchFace {
         return (id == 2 || id == 8) ? v + "°" : v;
     }
 
-    // Texto de um dado. Os ids 10 e 13–16 são dados compostos do mostrador.
+    // Texto de um dado. Os ids 10–12 e 25–27 são dados compostos do mostrador.
     private function value(id) {
         var demo = demoValue(id, _style, _dark);
         if (demo != null) {
@@ -1180,16 +1131,12 @@ class TaticoNavyView extends WatchUi.WatchFace {
                 return (77 + (p * 8 + 0.5).toNumber() % 8).toChar().toString();
             }
             return round((1 - Math.cos(2 * Math.PI * p)) * 50).toString() + "%";
-        } else if (id == 8 || id == 13) {
+        } else if (id == 8) {
             v = _info != null ? _info.currentHeading : null;
             if (v != null) {
-                var deg = (round(Math.toDegrees(v)) + 360) % 360;
-                if (id == 8) {
-                    return deg.format("%03d");
-                }
-                return ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][((deg + 22) / 45) % 8];
+                return ((round(Math.toDegrees(v)) + 360) % 360).format("%03d");
             }
-            return id == 8 ? "---" : "";
+            return "---";
         } else if (id == 10) {
             v = location();
             if (v != null) {
@@ -1203,13 +1150,6 @@ class TaticoNavyView extends WatchUi.WatchFace {
                 return (65 + ((c.windBearing + 202) / 45) % 8).toChar().toString();
             }
             return "";
-        } else if (id == 14 || id == 15) {
-            var now = Time.now();
-            var utc = Gregorian.utcInfo(now, Time.FORMAT_SHORT);
-            if (id == 14) {
-                return utc.day.format("%02d");
-            }
-            return utc.hour.format("%02d") + utc.min.format("%02d") + "Z";
         } else if (id == 18) {
             return System.getSystemStats().battery.format("%d") + "%";
         } else if (id == 25) {
