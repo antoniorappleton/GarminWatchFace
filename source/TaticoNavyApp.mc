@@ -86,12 +86,6 @@ function settingDefs() {
         Rez.Strings.FieldPressure, Rez.Strings.FieldSunrise, Rez.Strings.FieldSunset,
         Rez.Strings.FieldMoon, Rez.Strings.FieldAzimuth, Rez.Strings.FieldCoordinates,
         Rez.Strings.None];
-    var bubbleFields = [Rez.Strings.FieldTemp, Rez.Strings.FieldRain, Rez.Strings.FieldWind,
-        Rez.Strings.FieldMoon, Rez.Strings.FieldBattery, Rez.Strings.FieldAlt,
-        Rez.Strings.FieldAzimuth, Rez.Strings.FieldCardinal, Rez.Strings.None];
-    var fields = [Rez.Strings.FieldAlt, Rez.Strings.FieldPressure, Rez.Strings.FieldTemp,
-        Rez.Strings.FieldRain, Rez.Strings.FieldWind, Rez.Strings.FieldSunrise,
-        Rez.Strings.FieldSunset, Rez.Strings.FieldMoon, Rez.Strings.FieldAzimuth, Rez.Strings.None];
     return [
         ["Style", Rez.Strings.StyleTitle, [Rez.Strings.StyleNavy, Rez.Strings.StyleZulu,
             Rez.Strings.StyleSurf, Rez.Strings.StyleStencil], false, 15],
@@ -99,21 +93,15 @@ function settingDefs() {
         ["ShowSignature", Rez.Strings.ShowSignatureTitle, [], true, 7],
         ["NavyField1", Rez.Strings.NavyField1Title, navyFields, false, 1],
         ["NavyField2", Rez.Strings.NavyField2Title, navyFields, false, 1],
-        ["ZuluBubble1", Rez.Strings.ZuluBubble1Title, bubbleFields, false, 2],
-        ["ZuluBubble2", Rez.Strings.ZuluBubble2Title, bubbleFields, false, 2],
-        ["ZuluField1", Rez.Strings.ZuluField1Title, fields, false, 2],
-        ["ZuluField2", Rez.Strings.ZuluField2Title, fields, false, 2],
-        ["ShowDTG", Rez.Strings.ShowDTGTitle, [], true, 2],
-        ["ShowCoordinates", Rez.Strings.ShowCoordinatesTitle, [], true, 2],
-        ["CoordFormat", Rez.Strings.CoordFormatTitle, coordinateFormats, false, 3],
+        ["CoordFormat", Rez.Strings.CoordFormatTitle, coordinateFormats, false, 1],
         ["TemperatureUnit", Rez.Strings.TemperatureUnitTitle,
-            [Rez.Strings.UnitDevice, Rez.Strings.UnitCelsius, Rez.Strings.UnitFahrenheit], false, 7],
+            [Rez.Strings.UnitDevice, Rez.Strings.UnitCelsius, Rez.Strings.UnitFahrenheit], false, 5],
         ["AltitudeUnit", Rez.Strings.AltitudeUnitTitle,
-            [Rez.Strings.UnitDevice, Rez.Strings.UnitMeters, Rez.Strings.UnitFeet], false, 3],
+            [Rez.Strings.UnitDevice, Rez.Strings.UnitMeters, Rez.Strings.UnitFeet], false, 1],
         ["PressureUnit", Rez.Strings.PressureUnitTitle,
-            [Rez.Strings.UnitHpa, Rez.Strings.UnitInHg], false, 3],
+            [Rez.Strings.UnitHpa, Rez.Strings.UnitInHg], false, 1],
         ["SpeedUnit", Rez.Strings.SpeedUnitTitle,
-            [Rez.Strings.UnitKnots, Rez.Strings.UnitKmh], false, 7]
+            [Rez.Strings.UnitKnots, Rez.Strings.UnitKmh], false, 5]
     ];
 }
 

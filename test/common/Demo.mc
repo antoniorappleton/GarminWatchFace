@@ -11,6 +11,9 @@ function demoValue(id, style, dark) {
     } else if (id == -2) {
         return DEMO_DARK;
     }
+    if (style == 1 && (id >= 30 && id <= 32 || id == 35 || id == 36)) {
+        return zuluDemo(id, dark);
+    }
     if (id >= 20 && id <= 22) {
         // Surf: segunda, 16 de novembro de 2026, 16:33 locais (seja qual for o fuso do simulador).
         var now = Gregorian.moment({:year => 2026, :month => 11, :day => 16, :hour => 16,
@@ -53,9 +56,6 @@ function demoValue(id, style, dark) {
     var navyMorning = style == 0 && !dark;
     var navyEvening = style == 0 && dark;
     if (id == 15) {
-        if (style == 1) {
-            return "1654Z";
-        }
         if (navyMorning) {
             return "0240Z";
         }
@@ -78,4 +78,21 @@ function demoValue(id, style, dark) {
     }
     return ["112m", "1018", "14", "30%", "12KT", "07:24", "17:28", "62%", "352", "",
         "N3843.5 W00911.1", "H", "O", "N", "10"][id];
+}
+
+// Zulu: escuro às 22:28 de sábado, 31 de dezembro, em 24 h; claro às 8:08 de
+// sexta, 1 de janeiro, em 12 h. ids: 30 hora, 31 minutos, 32 data, 35 formato 24 h,
+// 36 língua (português, seja qual for a do simulador).
+(:mock)
+function zuluDemo(id, dark) {
+    if (id == 30) {
+        return dark ? 22 : 8;
+    } else if (id == 31) {
+        return dark ? 28 : 8;
+    } else if (id == 32) {
+        return dark ? [7, 31, 12] : [6, 1, 1];  // dia da semana (1 = domingo), dia, mês
+    } else if (id == 35) {
+        return dark;
+    }
+    return System.LANGUAGE_POR;
 }

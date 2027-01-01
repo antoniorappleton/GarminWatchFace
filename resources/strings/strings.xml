@@ -8,13 +8,19 @@
     <!-- Stencil: dias da semana (domingo primeiro) e meses, 3 letras + espaço cada -->
     <string id="StencilDays">DOM SEG TER QUA QUI SEX SAB</string>
     <string id="StencilMonths">JAN FEV MAR ABR MAI JUN JUL AGO SET OUT NOV DEZ</string>
+    <!-- Zulu: data na janela, 4 caracteres por nome (o dia da semana começa no domingo).
+         A vista escolhe a língua do relógio: espanhol, inglês ou, nas outras, português. -->
+    <string id="ZuluDays">DOM SEG TER QUA QUI SEX SÁB</string>
+    <string id="ZuluMonths">JAN FEV MAR ABR MAI JUN JUL AGO SET OUT NOV DEZ</string>
+    <string id="ZuluDaysSpa">DOM LUN MAR MIÉ JUE VIE SÁB</string>
+    <string id="ZuluMonthsSpa">ENE FEB MAR ABR MAY JUN JUL AGO SEP OCT NOV DIC</string>
+    <string id="ZuluDaysEng">SUN MON TUE WED THU FRI SAT</string>
+    <string id="ZuluMonthsEng">JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC</string>
     <string id="ThemeTitle">Tema</string>
     <string id="ThemeAuto">Auto: claro de dia</string>
     <string id="ThemeAutoInverted">Auto: escuro de dia</string>
     <string id="ThemeLight">Claro</string>
     <string id="ThemeDark">Escuro</string>
-    <string id="ShowDTGTitle">Zulu: mostrar DTG UTC</string>
-    <string id="ShowCoordinatesTitle">Zulu: mostrar coordenadas</string>
     <string id="CoordFormatTitle">Formato das coordenadas</string>
     <string id="CoordDegreesMinutes">Graus e minutos</string>
     <string id="CoordDecimalMinutes">Minutos decimais</string>
@@ -42,17 +48,12 @@
     <string id="FieldMoon">Lua</string>
     <string id="FieldAzimuth">Azimute</string>
     <string id="FieldBattery">Bateria</string>
-    <string id="FieldCardinal">Rumo cardinal</string>
     <string id="FieldCalendar">Calendário</string>
     <string id="FieldSteps">Passos</string>
     <string id="FieldCoordinates">Coordenadas</string>
     <string id="None">Sem dados</string>
     <string id="NavyField1Title">Navy: campo de cima</string>
     <string id="NavyField2Title">Navy: campo de baixo</string>
-    <string id="ZuluBubble1Title">Zulu: janela, linha 1</string>
-    <string id="ZuluBubble2Title">Zulu: janela, linha 2</string>
-    <string id="ZuluField1Title">Zulu: campo esquerdo</string>
-    <string id="ZuluField2Title">Zulu: campo direito</string>
     <string id="StormglassKeyTitle">Surf: chave da Stormglass (opcional, marés)</string>
     <string id="SpotLatTitle">Surf: latitude da praia (ex. 38.68)</string>
     <string id="SpotLonTitle">Surf: longitude da praia (ex. -9.34)</string>
