@@ -195,3 +195,39 @@ mesmas horas e alturas). `bin/taticonavy.iq` gerado com a chave do OneDrive.
 
 **Risco:** se o Open-Meteo voltar a mudar, as horas mudam com ele. A solução de fundo é a
 previsão astronómica com as constantes harmónicas dos portos (como as tabelas e o Garmin).
+
+## 2027-01-01: Zulu simplificado em Teko
+
+**Pedido:** o Zulu muito mais limpo, só hora e data, em Teko 500 (ver
+`docs/PROMPT_ZULU_TEKO.md`). O Antonio decidiu manter o `appleton` em baixo como sinal de
+notificações (pisca, como no Surf e no Stencil); sai só a serra com o sol.
+
+**Feito** (branch `feature/zulu-teko`; o Zulu antigo fica na tag `zulu-completo`, 3b71b27):
+- Hora ao centro (centro da tinta em y = 112) em `zutime` (Teko 500, 84 px, algarismos de
+  largura fixa): "00:00" ocupa 162 px (limite 164), de x = 7 a 169; os cantos do ecrã, nessa
+  altura, só cortam fora de 3–173. Em 12 h, "H:MM" sem zero.
+- Data na janela, sem disco: dia da semana e mês em `zusmall` (11 px), dia em `zuday` (26 px).
+  O nome mais largo tem 17 px (limite 50). A caixa de `zusmall` começa no topo do acento: com
+  `yoffset` negativo o relógio cortava o "Á" de "SÁB".
+- Língua da data escolhida na vista (`systemLanguage`): espanhol, inglês ou, nas outras,
+  português. Pastas `resources-spa`/`resources-eng` parciais davam ~50 avisos de strings em
+  falta; por isso as três versões estão no `strings.xml` base (`ZuluDays*`, `ZuluMonths*`).
+- Saíram: as definições `ZuluBubble1/2`, `ZuluField1/2`, `ShowDTG`, `ShowCoordinates` (menu
+  do relógio, telemóvel, propriedades e strings, e `FieldCardinal`); as fontes `F46`,
+  `Stencil34` e `F17` (só o Zulu as usava); a subjanela com dados, a serra e os dados 13–15
+  (rumo cardinal, dia UTC, HHMMZ). Os valores antigos guardados no relógio já não se leem.
+  No menu do relógio, formato das coordenadas e unidades deixam de aparecer no Zulu.
+- Memória no simulador: 39,3 kB de 59,9 (antes 42,0). `.iq` de 85 KB (antes 92 KB).
+- Navy, Surf e Stencil (claro e escuro): capturas do simulador antes (tag `zulu-completo`) e
+  depois iguais à vista; as fontes destes estilos saem do gerador sem nenhuma diferença.
+
+**Testado no simulador:** 24 h e 12 h (00:00, 8:08, 10:10, 12:00, 22:28, 23:59); datas SEX 01
+JAN, DOM 20 DEZ, SÁB 31 DEZ em PT, ES (DOM 20 DIC, VIE 01 ENE) e EN (SAT 31 DEC); temas claro
+e escuro. As larguras de todas as horas da lista e de todos os nomes foram medidas nas fontes.
+
+**Por testar no relógio:** o `appleton` a piscar com notificações (o simulador não as tem) e
+a leitura do Teko no ecrã real (pode pedir 1–2 px de ajuste).
+
+`bin/taticonavy.iq` (cópia de `bin/zulu-teko/taticonavy.iq`, 85 KB) gerado a pedido do Antonio, com a chave do OneDrive
+(ID `bb6ce6da…`). Para publicar: "Upload New Version" com esse ficheiro e as novidades de
+`store/DESCRICAO.md`.

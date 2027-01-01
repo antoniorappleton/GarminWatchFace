@@ -30,7 +30,7 @@ SURF
 Para quem vive com o mar: ondulação com seta, altura, tendência para as 3 horas seguintes e período; gráfico da maré de 12 horas com as duas próximas marés; temperatura da água e do ar, pôr do sol e o vento da praia com rajada. Funciona sem chave nem conta. Opcional: posição fixa da praia e chave da Stormglass para marés astronómicas.
 
 ZULU
-Digital, com lettering stencil: DTG em UTC, dois campos à escolha (por omissão altitude e pressão) e uma janela com dois dados.
+Digital e limpo: só a hora, grande e ao centro, e a data na janela (ex. SÁB 31 DEZ), em lettering Teko. Em 24 h ou 12 h, como o relógio. Não lê sensores nem meteorologia.
 
 STENCIL
 Analógico e minimalista: dois ponteiros finos, a data e a assinatura appleton. Não lê sensores nem meteorologia.
@@ -38,7 +38,7 @@ Analógico e minimalista: dois ponteiros finos, a data e a assinatura appleton. 
 TAMBÉM
 - Temas: automático (claro de dia, escuro de noite), claro, escuro ou automático invertido.
 - Notificações: um sinal pisca enquanto houver notificações por ver.
-- Campos à escolha: calendário, passos, bateria, temperatura, chuva, vento, altitude, pressão, nascer e pôr do sol, lua, azimute, coordenadas.
+- Campos à escolha no Navy: calendário, passos, bateria, temperatura, chuva, vento, altitude, pressão, nascer e pôr do sol, lua, azimute, coordenadas.
 - Unidades de temperatura, velocidade, altitude, pressão e formato das coordenadas.
 - Personalização no telemóvel (app Connect IQ) ou no próprio relógio.
 
@@ -63,7 +63,7 @@ SURF
 For people who live by the sea: swell with arrow, height, trend for the next 3 hours and period; a 12-hour tide chart with the next two tides; water and air temperature, sunset and beach wind with gusts. Works with no key or account. Optional: a fixed beach position and a Stormglass key for astronomical tides.
 
 ZULU
-Digital, with stencil lettering: UTC date-time group (DTG), two fields of your choice (altitude and pressure by default) and a window with two values.
+Clean digital: just the time, large and centred, and the date in the window (e.g. SAT 31 DEC), in Teko lettering. 24 h or 12 h, following the watch. Reads no sensors or weather.
 
 STENCIL
 Minimal analogue: two thin hands, the date and the appleton signature. Reads no sensors or weather.
@@ -71,7 +71,7 @@ Minimal analogue: two thin hands, the date and the appleton signature. Reads no 
 ALSO
 - Themes: automatic (light by day, dark by night), light, dark or inverted automatic.
 - Notifications: a mark blinks while there are unread notifications.
-- Fields of your choice: calendar, steps, battery, temperature, rain, wind, altitude, pressure, sunrise and sunset, moon, bearing, coordinates.
+- Fields of your choice on Navy: calendar, steps, battery, temperature, rain, wind, altitude, pressure, sunrise and sunset, moon, bearing, coordinates.
 - Units for temperature, speed, altitude, pressure and coordinate format.
 - Set it up on the phone (Connect IQ app) or on the watch.
 
@@ -87,20 +87,19 @@ Surf data: Open-Meteo.com (CC BY 4.0); optional tides: Stormglass.
 
 ## Novidades desta versão / What's new
 
-PT: Surf sem chave: o mar e o vento vêm do Open-Meteo e as marés, sem chave, são calculadas e
-acertadas às tabelas em Portugal continental (±5 min em Cascais e Lagos). Stencil passa a
-analógico, com a data abaixo do centro. Com notificações por ver, um sinal pisca. Mais
-robusto: sinal fixo se o relógio cortar a energia do mostrador e gravações protegidas.
-EN: Surf with no key: sea and wind from Open-Meteo, and tides without a key are computed and
-matched to the official tables in mainland Portugal (±5 min in Cascais and Lagos). Stencil is
-now analogue, with the date below the centre. A mark blinks while there are unread
-notifications. More robust: steady mark if the watch cuts the face's power budget, and safe
-storage.
+PT: Zulu novo, mais limpo: só a hora, grande e ao centro, e a data na janela, em lettering
+Teko, nas três línguas. Saem do Zulu os campos, o DTG, as coordenadas e a serra; o
+"appleton" fica e pisca com notificações. Marés sem chave mais certas (sem o desvio de
++33 min).
+EN: New, cleaner Zulu: just the time, large and centred, and the date in the window, in Teko
+lettering, in the three languages. The fields, DTG, coordinates and mountain range leave
+Zulu; "appleton" stays and blinks with notifications. More accurate tides without a key (no
++33 min offset).
 
 ## Categoria e palavras-chave
 
 Categoria: Watch Face
-Palavras-chave: tactical, navy, surf, tide, maré, zulu, utc, stencil, instinct, monochrome,
+Palavras-chave: tactical, navy, surf, tide, maré, zulu, digital, stencil, instinct, monochrome,
 analog, bearing, azimute
 
 ## Imagens

@@ -24,9 +24,13 @@ por `tools/gen_assets.py`.
   do sol (sem linhas a dividir os campos) e, na janela superior, vento da praia com rajada (ex. `12-18KT`).
   Sem previsão do mar, a janela usa o vento do Garmin Weather. O ecrã é
   fixo: não tem campos configuráveis. Valores em falta aparecem como `--`.
-- **Zulu** — digital, tema claro, escuro ou automático, com dois campos (por
-  omissão altitude e pressão), DTG em UTC com dia e HHMMZ do mesmo tamanho e lettering stencil, janela com dois dados e serra por
-  cima da assinatura.
+- **Zulu** — digital e limpo, tema claro, escuro ou automático: só a hora, numa
+  linha ao centro (24 h `22:28` ou 12 h `8:08`, conforme o relógio), e a data na
+  janela superior (dia da semana, dia e mês, ex. `SÁB 31 DEZ`), sem disco nem
+  anel, e `appleton` em baixo. Data em português, espanhol ou inglês, conforme a
+  língua do relógio (nas outras línguas, português). Não lê sensores nem
+  meteorologia. Lettering Teko 500. O Zulu antigo (campos, DTG, coordenadas,
+  serra) está na tag `zulu-completo`.
 - **Stencil** — analógico minimalista, tema claro, escuro ou automático: dois
   ponteiros finos (sem marcas), a data numa linha abaixo do centro (dia da
   semana, dia e mês, ex. `SEX 11 DEZ`) e `appleton`, sempre visível; os
@@ -36,8 +40,7 @@ por `tools/gen_assets.py`.
   Stardos Stencil Bold; `appleton` em Barlow Condensed SemiBold.
 
 **Notificações:** com notificações por ver no relógio, um sinal pisca de segundo
-a segundo: o triângulo das 12h (Navy), o sol da serra (Zulu) e `appleton`
-(Surf e Stencil). Para quando a lista de notificações fica vazia.
+a segundo: o triângulo das 12h (Navy) e `appleton` (Zulu, Surf e Stencil). Para quando a lista de notificações fica vazia.
 
 ## Personalizar
 
@@ -53,10 +56,10 @@ carregar passa à seguinte.
 - **Mostrador** — Navy analógico, Zulu digital, Surf ou Stencil analógico.
 - **Tema** — automático (claro de dia, escuro de noite), claro, escuro ou
   automático invertido (escuro de dia). O dia vai das 06:00 às 17:59.
-- **Mostrar assinatura** — o `appleton` (e, no Zulu, a serra).
+- **Mostrar assinatura** — o `appleton` (Zulu e Surf; no Stencil está sempre).
 - **Unidade: temperatura** — do dispositivo, Celsius ou Fahrenheit. No Surf
   vale para a água e para o ar.
-- **Unidade: velocidade** — nós ou km/h (vento no Zulu, no Navy e no Surf).
+- **Unidade: velocidade** — nós ou km/h (vento no Navy e no Surf).
 
 **Navy**
 
@@ -71,20 +74,15 @@ carregar passa à seguinte.
   garante a hora (complicação *Calendar Events*): o título aparece quando o
   relógio o põe num dos rótulos da complicação, e não aparece no Instinct 3,
   que só dá o nome genérico ("Next Event Time"), nunca mostrado.
-- **Formato das coordenadas**, **Unidade: altitude** e **Unidade: pressão**
-  contam quando esses dados estão num dos campos.
+- **Formato das coordenadas** (graus e minutos inteiros `N38 43` ou minutos
+  decimais `N3843.5`), **Unidade: altitude** e **Unidade: pressão** contam
+  quando esses dados estão num dos campos.
 
 **Zulu**
 
-- **Zulu: janela, linha 1/2** — dados da janela superior: temperatura, chuva,
-  vento, lua, bateria, altitude, azimute, rumo cardinal ou sem dados.
-- **Zulu: campo esquerdo/direito** — altitude, pressão, temperatura, chuva,
-  vento, nascer ou pôr do sol, lua, azimute ou sem dados.
-- **Zulu: mostrar DTG UTC** e **Zulu: mostrar coordenadas**.
-- **Formato das coordenadas** — graus e minutos inteiros (`N38 43`) ou minutos
-  decimais (`N3843.5`).
-- **Unidade: altitude** (do dispositivo, metros ou pés) e **Unidade: pressão**
-  (hPa ou inHg).
+O ecrã é fixo: só o tema e a assinatura. As definições antigas do Zulu (janela,
+campos, DTG e coordenadas) saíram; os valores que o relógio ainda tenha guardados
+são ignorados.
 
 **Surf**
 
@@ -189,7 +187,9 @@ Estas builds usam dados fixos; Navy (claro e escuro) mostra 10:07 de segunda,
 16 de novembro, com reunião às 14:30 e 8 432 passos, e
 Surf (escuro e claro) mostra segunda, 16 de novembro, às 16:33, com ondulação
 de 1.9 m a subir e 12 s, vento de NO a 12-18 KT, ar a 19°, baixa-mar às 20:45 e preia-mar às 02:57. Zulu também está
-disponível nos dois temas, e o Stencil (sexta, 11 de dezembro, 21:10) também:
+disponível nos dois temas (escuro: sábado, 31 de dezembro, 22:28 em 24 h; claro:
+sexta, 1 de janeiro, 8:08 em 12 h; data em português), e o Stencil (sexta, 11 de
+dezembro, 21:10) também:
 
 ```powershell
 .\tools\run_design_simulator.ps1 -DeveloperKey "C:\caminho\para\developer_key" -Variant ZuluLight
