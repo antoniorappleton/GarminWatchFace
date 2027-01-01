@@ -1,18 +1,19 @@
 <fonts>
-    <font id="Stencil34" filename="stencil34.fnt" antialias="false"/>
     <font id="Stencil9" filename="stencil9.fnt" antialias="false"/>
     <font id="Stencil13" filename="stencil13.fnt" antialias="false"/>
     <font id="Stencil17" filename="stencil17.fnt" antialias="false"/>
     <font id="F9" filename="f9.fnt" antialias="false"/>
     <font id="F13" filename="f13.fnt" antialias="false"/>
-    <font id="F17" filename="f17.fnt" antialias="false"/>
     <font id="F28" filename="f28.fnt" antialias="false"/>
     <font id="F22" filename="f22.fnt" antialias="false"/>
-    <font id="F46" filename="f46.fnt" antialias="false"/>
     <font id="Icons" filename="icons.fnt" antialias="false"/>
     <font id="Ring" filename="ring.fnt" antialias="false"/>
     <!-- Stencil: hora, dia do mês, dia da semana e mês, "appleton" -->
     <font id="StDay" filename="stday.fnt" antialias="false"/>
     <font id="StSmall" filename="stsmall.fnt" antialias="false"/>
     <font id="StBrand" filename="stbrand.fnt" antialias="false"/>
+    <!-- Zulu (Teko 500): hora, dia do mês, dia da semana e mês -->
+    <font id="ZuTime" filename="zutime.fnt" antialias="false"/>
+    <font id="ZuDay" filename="zuday.fnt" antialias="false"/>
+    <font id="ZuSmall" filename="zusmall.fnt" antialias="false"/>
 </fonts>
